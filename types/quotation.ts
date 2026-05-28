@@ -3,6 +3,8 @@ import type { Slot } from './inventory';
 export const QUOTATION_STATUSES = ['draft', 'sent', 'accepted', 'rejected', 'expired'] as const;
 export type QuotationStatus = (typeof QUOTATION_STATUSES)[number];
 
+export type GstMode = 'inclusive' | 'exclusive';
+
 export interface QuotationRow {
   id?: string;                           // local UI id (uuid) before save
   db_id?: string;                        // server id once saved
@@ -14,9 +16,12 @@ export interface QuotationRow {
   hsn_code?: string;
   quantity: number;
   unit_price: number;
-  amount: number;                        // qty * unit_price
+  amount: number;                        // qty * unit_price (auto OR manually set)
   locked: boolean;
   ai_reason?: string | null;
+  is_external: boolean;                  // true = not tied to inventory (free-text item)
+  supplier_name?: string;
+  supplier_cost?: number;
 }
 
 export interface QuotationHeader {
@@ -34,6 +39,7 @@ export interface QuotationHeader {
   cgst_pct: number;
   sgst_pct: number;
   discount: number;
+  gst_mode: GstMode;
 }
 
 export interface QuotationFull {
