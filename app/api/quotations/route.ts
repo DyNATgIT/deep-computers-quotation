@@ -1,0 +1,192 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase-server';
+import { QUOTATION_STATUSES } from '@/types/quotation';
+import { SLOTS } from '@/types/inventory';
+
+export const runtime = 'nodejs';
+export const maxDuration = 30;
+
+function jsonError(message: string, status: number, detail?: unknown) {
+  console.error(`[quotations] ${status} ${message}`, detail ?? '');
+  return NextResponse.json(
+    {
+      error: message,
+      detail: detail instanceof Error ? { message: detail.message } : detail,
+    },
+    { status },
+  );
+}
+
+const ItemSchema = z.object({
+  slot: z.enum(SLOTS),
+  position: z.number().int(),
+  inventory_id: z.string().uuid().nullable(),
+  item_name: z.string().min(1).max(500),
+  description: z.string().optional(),
+  hsn_code: z.string().optional(),
+  quantity: z.number().int().min(0),
+  unit_price: z.number().nonnegative(),
+  amount: z.number().nonnegative(),
+  locked: z.boolean().default(false),
+  ai_reason: z.string().nullable().optional(),
+  is_external: z.boolean().default(false),
+  supplier_name: z.string().max(200).optional().nullable(),
+  supplier_cost: z.number().nonnegative().optional().nullable(),
+});
+
+const SaveSchema = z.object({
+  id: z.string().uuid().optional(),                // present = update; absent = create
+  header: z.object({
+    customer_name: z.string().min(1).max(200),
+    customer_address: z.string().max(500).optional().default(''),
+    customer_phone: z.string().max(50).optional().default(''),
+    customer_gst: z.string().max(50).optional().default(''),
+    status: z.enum(QUOTATION_STATUSES).default('draft'),
+    profile: z.string().optional(),
+    budget: z.number().nullable().optional(),
+    notes: z.string().max(2000).optional().default(''),
+    valid_until: z.string().nullable().optional(),
+    cgst_pct: z.number().min(0).max(100).default(9),
+    sgst_pct: z.number().min(0).max(100).default(9),
+    discount: z.number().nonnegative().default(0),
+    gst_mode: z.enum(['inclusive', 'exclusive']).default('exclusive'),
+  }),
+  items: z.array(ItemSchema).min(1).max(50),
+});
+
+// --------- POST: create or update a quotation ---------
+export async function POST(req: NextRequest) {
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data: userData, error: authErr } = await supabase.auth.getUser();
+    if (authErr || !userData?.user) return jsonError('Not authenticated', 401, authErr);
+    const user = userData.user;
+
+    let body: unknown;
+    try { body = await req.json(); } catch (e) { return jsonError('Invalid JSON', 400, e); }
+
+    let payload: z.infer<typeof SaveSchema>;
+    try { payload = SaveSchema.parse(body); }
+    catch (e: any) { return jsonError('Validation failed', 400, e?.errors ?? String(e)); }
+
+    // Compute totals (respects gst_mode)
+    const totalGstPct = payload.header.cgst_pct + payload.header.sgst_pct;
+    const lineSum = payload.items.reduce((s, i) => s + i.amount, 0);
+    let subtotal: number, cgst_amount: number, sgst_amount: number, grand_total: number;
+    if (payload.header.gst_mode === 'inclusive') {
+      // Prices already contain GST; reverse-calculate the base
+      const gross = Math.max(0, lineSum - payload.header.discount);
+      const base = gross / (1 + totalGstPct / 100);
+      subtotal = +base.toFixed(2);
+      cgst_amount = +(base * payload.header.cgst_pct / 100).toFixed(2);
+      sgst_amount = +(base * payload.header.sgst_pct / 100).toFixed(2);
+      grand_total = +gross.toFixed(2);
+    } else {
+      subtotal = lineSum;
+      const afterDiscount = Math.max(0, subtotal - payload.header.discount);
+      cgst_amount = +(afterDiscount * payload.header.cgst_pct / 100).toFixed(2);
+      sgst_amount = +(afterDiscount * payload.header.sgst_pct / 100).toFixed(2);
+      grand_total = +(afterDiscount + cgst_amount + sgst_amount).toFixed(2);
+    }
+
+    const admin = createSupabaseAdminClient();
+    let quotationId = payload.id;
+
+    if (!quotationId) {
+      // ----- CREATE -----
+      // Generate quote number via RPC
+      const { data: qn, error: qnErr } = await admin.rpc('next_quote_number');
+      if (qnErr) return jsonError(`Could not generate quote number: ${qnErr.message}`, 500, qnErr);
+
+      const { data: created, error: insertErr } = await admin
+        .from('quotations')
+        .insert({
+          quote_number: qn,
+          ...payload.header,
+          subtotal,
+          cgst_amount,
+          sgst_amount,
+          grand_total,
+          created_by: user.id,
+        })
+        .select('id, quote_number')
+        .single();
+      if (insertErr) return jsonError(`Create failed: ${insertErr.message}`, 500, insertErr);
+      quotationId = created.id;
+    } else {
+      // ----- UPDATE -----
+      const { error: updErr } = await admin
+        .from('quotations')
+        .update({
+          ...payload.header,
+          subtotal,
+          cgst_amount,
+          sgst_amount,
+          grand_total,
+        })
+        .eq('id', quotationId);
+      if (updErr) return jsonError(`Update failed: ${updErr.message}`, 500, updErr);
+
+      // Clear existing items (simpler than diffing for now)
+      const { error: delErr } = await admin
+        .from('quotation_items')
+        .delete()
+        .eq('quotation_id', quotationId);
+      if (delErr) return jsonError(`Could not clear old items: ${delErr.message}`, 500, delErr);
+    }
+
+    // Insert items
+    const itemRows = payload.items.map((i) => ({
+      quotation_id: quotationId,
+      slot: i.slot,
+      position: i.position,
+      inventory_id: i.inventory_id,
+      item_name: i.item_name,
+      description: i.description ?? null,
+      hsn_code: i.hsn_code ?? null,
+      quantity: i.quantity,
+      unit_price: i.unit_price,
+      amount: i.amount,
+      locked: i.locked,
+      ai_reason: i.ai_reason ?? null,
+      is_external: i.is_external ?? false,
+      supplier_name: i.supplier_name ?? null,
+      supplier_cost: i.supplier_cost ?? null,
+    }));
+
+    const { error: itemsErr } = await admin.from('quotation_items').insert(itemRows);
+    if (itemsErr) return jsonError(`Could not insert items: ${itemsErr.message}`, 500, itemsErr);
+
+    // Fetch the final saved row to return
+    const { data: final } = await admin
+      .from('quotations')
+      .select('id, quote_number, status, grand_total, created_at')
+      .eq('id', quotationId)
+      .single();
+
+    return NextResponse.json({ ok: true, quotation: final });
+  } catch (e: any) {
+    return jsonError('Unexpected server error', 500, e);
+  }
+}
+
+// --------- GET: list quotations (for history page) ---------
+export async function GET() {
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data: userData, error: authErr } = await supabase.auth.getUser();
+    if (authErr || !userData?.user) return jsonError('Not authenticated', 401, authErr);
+
+    const { data, error } = await supabase
+      .from('quotations')
+      .select('id, quote_number, customer_name, status, grand_total, created_at')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error) return jsonError(`Fetch failed: ${error.message}`, 500, error);
+
+    return NextResponse.json({ ok: true, quotations: data ?? [] });
+  } catch (e: any) {
+    return jsonError('Unexpected server error', 500, e);
+  }
+}

@@ -1,0 +1,950 @@
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  Sparkles, Save, Lock, Unlock, Plus, Trash2,
+  AlertTriangle, CheckCircle2, RotateCw, Download, Printer, Eye,
+  PackageCheck, MessageCircle, Copy, Loader2,
+} from 'lucide-react';
+import clsx from 'clsx';
+import { createClient } from '@/lib/supabase-browser';
+import { SLOTS, type Slot } from '@/types/inventory';
+import { CUSTOMER_PROFILES, PROFILE_LABELS, type CustomerProfile } from '@/types/suggestion';
+import type { QuotationHeader, QuotationRow, GstMode } from '@/types/quotation';
+import ItemFieldEditable, { type StockOption } from './ItemFieldEditable';
+import CustomerAutocomplete from './CustomerAutocomplete';
+import { buildWhatsAppMessage, openWhatsApp } from '@/lib/whatsapp';
+import { numberToWordsIN } from '@/lib/number-to-words-in';
+import { downloadQuotationPDF, printQuotationPDF, previewBlobUrl } from '@/lib/pdf/quotation-pdf';
+import { loadShopSettings, type ShopSettings } from '@/lib/pdf/load-shop';
+
+// Default ordering for the 14 standard slots in the printed quotation
+const DEFAULT_SLOTS: Slot[] = [
+  'PROCESSOR', 'MOTHERBOARD', 'RAM', 'SSD', 'HDD', 'GRAPHIC CARD',
+  'CABINET', 'SMPS', 'MONITOR', 'KEYBOARD', 'MOUSE', 'SPEAKER',
+  'UPS', 'PRINTER',
+];
+
+function emptyRow(slot: Slot, position: number): QuotationRow {
+  return {
+    id: crypto.randomUUID(),
+    slot,
+    position,
+    inventory_id: null,
+    item_name: '',
+    quantity: 1,
+    unit_price: 0,
+    amount: 0,
+    locked: false,
+    ai_reason: null,
+    is_external: true,  // default to "free-form" until user picks from stock
+  };
+}
+
+const DEFAULT_ROWS: QuotationRow[] = DEFAULT_SLOTS.map((s, i) => emptyRow(s, i));
+
+const DEFAULT_HEADER: QuotationHeader = {
+  customer_name: '',
+  customer_address: '',
+  customer_phone: '',
+  customer_gst: '',
+  status: 'draft',
+  budget: null,
+  notes: '',
+  cgst_pct: 9,
+  sgst_pct: 9,
+  discount: 0,
+  gst_mode: 'exclusive',
+};
+
+interface Props {
+  /** If provided, load an existing quotation for editing */
+  loadId?: string;
+}
+
+export default function QuotationBuilder({ loadId }: Props) {
+  const router = useRouter();
+
+  // ----- state -----
+  const [header, setHeader] = useState<QuotationHeader>(DEFAULT_HEADER);
+  const [rows, setRows] = useState<QuotationRow[]>(DEFAULT_ROWS);
+  const [inventory, setInventory] = useState<StockOption[]>([]);
+  const [profile, setProfile] = useState<CustomerProfile>('OFFICE');
+  const [budgetInput, setBudgetInput] = useState('');
+  const [aiNotes, setAiNotes] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | undefined>(loadId);
+  const [aiMeta, setAiMeta] = useState<{ model: string; ms: number } | null>(null);
+  const [shop, setShop] = useState<ShopSettings | undefined>(undefined);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  // ----- load inventory once -----
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from('inventory')
+        .select('id, item_name, category, brand, price, quantity')
+        .order('item_name', { ascending: true });
+      if (!cancelled) setInventory((data ?? []) as StockOption[]);
+      const s = await loadShopSettings(supabase);
+      if (!cancelled) setShop(s);
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // ----- load existing quotation if loadId -----
+  useEffect(() => {
+    if (!loadId) return;
+    (async () => {
+      try {
+        const res = await fetch(`/api/quotations/${loadId}`);
+        const ct = res.headers.get('content-type') || '';
+        const text = await res.text();
+        const json: any = (text && ct.includes('json')) ? (() => { try { return JSON.parse(text); } catch { return null; } })() : null;
+        if (!res.ok || !json) {
+          throw new Error(
+            json?.error ??
+              (text.trim().startsWith('<')
+                ? `Server returned HTML (status ${res.status}). Check the dev-server terminal for the real error.`
+                : `HTTP ${res.status}: ${text.slice(0, 300)}`)
+          );
+        }
+
+        setHeader({
+          id: json.header.id,
+          quote_number: json.header.quote_number,
+          customer_name: json.header.customer_name ?? '',
+          customer_address: json.header.customer_address ?? '',
+          customer_phone: json.header.customer_phone ?? '',
+          customer_gst: json.header.customer_gst ?? '',
+          status: json.header.status,
+          profile: json.header.profile,
+          budget: json.header.budget,
+          notes: json.header.notes ?? '',
+          valid_until: json.header.valid_until,
+          cgst_pct: Number(json.header.cgst_pct),
+          sgst_pct: Number(json.header.sgst_pct),
+          discount: Number(json.header.discount),
+          gst_mode: (json.header.gst_mode as GstMode) ?? 'exclusive',
+        });
+        setRows(
+          json.items.map((i: any) => ({
+            id: crypto.randomUUID(),
+            db_id: i.id,
+            slot: i.slot,
+            position: i.position,
+            inventory_id: i.inventory_id,
+            item_name: i.item_name,
+            description: i.description ?? '',
+            hsn_code: i.hsn_code ?? '',
+            quantity: i.quantity,
+            unit_price: Number(i.unit_price),
+            amount: Number(i.amount),
+            locked: i.locked,
+            ai_reason: i.ai_reason,
+            is_external: !!i.is_external,
+          })),
+        );
+      } catch (e: any) {
+        setError(`Could not load quotation: ${e.message}`);
+      }
+    })();
+  }, [loadId]);
+
+  // ----- derived totals (handles inclusive / exclusive GST) -----
+  const totals = useMemo(() => {
+    const lineSum = rows.reduce((s, r) => s + r.amount, 0);
+    const totalGstPct = header.cgst_pct + header.sgst_pct;
+    if (header.gst_mode === 'inclusive') {
+      const gross = Math.max(0, lineSum - header.discount);
+      const base = gross / (1 + totalGstPct / 100);
+      const cgst = +(base * header.cgst_pct / 100).toFixed(2);
+      const sgst = +(base * header.sgst_pct / 100).toFixed(2);
+      return { subtotal: +base.toFixed(2), cgst, sgst, grand: +gross.toFixed(2) };
+    }
+    const subtotal = lineSum;
+    const afterDiscount = Math.max(0, subtotal - header.discount);
+    const cgst = +(afterDiscount * header.cgst_pct / 100).toFixed(2);
+    const sgst = +(afterDiscount * header.sgst_pct / 100).toFixed(2);
+    const grand = +(afterDiscount + cgst + sgst).toFixed(2);
+    return { subtotal, cgst, sgst, grand };
+  }, [rows, header.discount, header.cgst_pct, header.sgst_pct, header.gst_mode]);
+
+  // ----- PDF helpers -----
+  const buildPdfData = () => ({
+    header: {
+      quote_number: header.quote_number,
+      customer_name: header.customer_name,
+      customer_address: header.customer_address,
+      customer_phone: header.customer_phone,
+      customer_gst: header.customer_gst,
+      status: header.status,
+      cgst_pct: header.cgst_pct,
+      sgst_pct: header.sgst_pct,
+      discount: header.discount,
+      gst_mode: header.gst_mode,
+      valid_until: header.valid_until ?? null,
+      notes: header.notes,
+      created_at: undefined as string | undefined,
+    },
+    items: rows
+      .filter((r) => r.item_name.trim().length > 0)
+      .map((r) => ({
+        slot: r.slot,
+        item_name: r.item_name,
+        description: r.description ?? null,
+        hsn_code: r.hsn_code ?? null,
+        quantity: r.quantity,
+        unit_price: r.unit_price,
+        amount: r.amount,
+        is_external: r.is_external,
+      })),
+    totals: { subtotal: totals.subtotal, cgst: totals.cgst, sgst: totals.sgst, grand: totals.grand },
+  });
+
+  const onDownload = () => {
+    if (!header.customer_name.trim()) {
+      setError('Customer name is required for PDF generation');
+      return;
+    }
+    if (rows.every((r) => !r.item_name.trim())) {
+      setError('Add at least one line item before generating PDF');
+      return;
+    }
+    setError(null);
+    downloadQuotationPDF(buildPdfData(), undefined, shop);
+  };
+
+  const onPrint = () => {
+    if (!header.customer_name.trim()) {
+      setError('Customer name is required for PDF generation');
+      return;
+    }
+    if (rows.every((r) => !r.item_name.trim())) {
+      setError('Add at least one line item before printing');
+      return;
+    }
+    setError(null);
+    printQuotationPDF(buildPdfData(), shop);
+  };
+
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const onPreview = () => {
+    if (!header.customer_name.trim()) {
+      setError('Customer name is required for PDF preview');
+      return;
+    }
+    if (rows.every((r) => !r.item_name.trim())) {
+      setError('Add at least one line item to preview');
+      return;
+    }
+    setError(null);
+    // Revoke previous URL if any
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(previewBlobUrl(buildPdfData(), shop));
+  };
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ----- row helpers -----
+  // Standard update: any change recomputes amount = qty * unit_price
+  const updateRow = (id: string, patch: Partial<QuotationRow>) => {
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        const merged = { ...r, ...patch };
+        merged.amount = +(merged.quantity * merged.unit_price).toFixed(2);
+        return merged;
+      }),
+    );
+  };
+
+  // When the user edits the Amount field directly, back-solve the unit_price
+  const updateRowAmount = (id: string, newAmount: number) => {
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        const qty = r.quantity || 1;
+        const unit_price = +(newAmount / qty).toFixed(2);
+        return { ...r, amount: +newAmount.toFixed(2), unit_price };
+      }),
+    );
+  };
+
+  // Pick an item from inventory: fill name + price, mark as inventory-linked
+  const onPickStock = (rowId: string, opt: StockOption | null) => {
+    if (opt) {
+      updateRow(rowId, {
+        inventory_id: opt.id,
+        item_name: opt.item_name,
+        unit_price: opt.price,
+        is_external: false,
+      });
+    } else {
+      updateRow(rowId, { inventory_id: null, is_external: true });
+    }
+  };
+
+  // Free-text edit: keep the inventory link (we don't auto-unlink on edit)
+  const onItemTextChange = (rowId: string, text: string) => {
+    updateRow(rowId, { item_name: text });
+  };
+
+  const toggleLock = (id: string) =>
+    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, locked: !r.locked } : r)));
+
+
+
+  const removeRow = (id: string) =>
+    setRows((prev) => prev.filter((r) => r.id !== id).map((r, i) => ({ ...r, position: i })));
+
+  const addRow = () =>
+    setRows((prev) => [...prev, emptyRow('OTHER', prev.length)]);
+
+  const resetToDefaultSlots = () => setRows(DEFAULT_ROWS);
+
+  // ----- AI suggestion -----
+  const runAI = async () => {
+    setAiLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/suggest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          profile,
+          budget: budgetInput ? parseInt(budgetInput, 10) : undefined,
+          notes: aiNotes.trim() || undefined,
+        }),
+      });
+      const text = await res.text();
+      let json: any = null;
+      if (text) { try { json = JSON.parse(text); } catch {} }
+      if (!res.ok) {
+        const detail = json?.error ?? text?.slice(0, 300) ?? `HTTP ${res.status}`;
+        throw new Error(detail);
+      }
+
+      const suggested: Array<{
+        slot: Slot; item_name: string | null; inventory_id: string | null;
+        unit_price: number; quantity: number; reason: string;
+      }> = json.suggestion.items;
+
+      setAiMeta({ model: json.meta.ai_model, ms: json.meta.ai_duration_ms });
+
+      // Merge AI suggestions into rows. Rules:
+      //   - Skip rows where `locked === true` (manual override protection)
+      //   - For each slot the AI filled, update the first matching unlocked row
+      setRows((prev) => {
+        const next = [...prev];
+        for (const sg of suggested) {
+          if (!sg.inventory_id || !sg.item_name) continue;
+          // Find the first unlocked row matching this slot
+          const idx = next.findIndex((r) => r.slot === sg.slot && !r.locked);
+          if (idx === -1) continue;
+          next[idx] = {
+            ...next[idx],
+            inventory_id: sg.inventory_id,
+            item_name: sg.item_name,
+            unit_price: sg.unit_price,
+            quantity: sg.quantity,
+            amount: +(sg.quantity * sg.unit_price).toFixed(2),
+            ai_reason: sg.reason,
+          };
+        }
+        return next;
+      });
+
+      setHeader((h) => ({
+        ...h,
+        profile,
+        budget: budgetInput ? parseInt(budgetInput, 10) : null,
+      }));
+
+      setSuccess(`AI filled ${suggested.filter((s) => s.inventory_id).length} slots${json.suggestion.has_compromises ? ' (with compromises — review!)' : ''}.`);
+      setTimeout(() => setSuccess(null), 5000);
+    } catch (e: any) {
+      setError(`AI failed: ${e.message}`);
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  // ----- save -----
+  const save = async (status: 'draft' | 'sent' = 'draft') => {
+    setSaving(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      if (!header.customer_name.trim()) {
+        throw new Error('Customer name is required');
+      }
+      // Strip empty rows (no item_name and no price)
+      const cleaned = rows
+        .filter((r) => r.item_name.trim().length > 0)
+        .map((r, i) => ({
+          slot: r.slot,
+          position: i,
+          inventory_id: r.is_external ? null : r.inventory_id,
+          item_name: r.item_name,
+          description: r.description ?? '',
+          hsn_code: r.hsn_code ?? '',
+          quantity: r.quantity,
+          unit_price: r.unit_price,
+          amount: r.amount,
+          locked: r.locked,
+          ai_reason: r.ai_reason ?? null,
+          is_external: !!r.is_external,
+        }));
+
+      if (cleaned.length === 0) {
+        throw new Error('Add at least one line item before saving');
+      }
+
+      const res = await fetch('/api/quotations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: savedId,
+          header: { ...header, status },
+          items: cleaned,
+        }),
+      });
+      const ct = res.headers.get('content-type') || '';
+      const text = await res.text();
+      let json: any = null;
+      if (text && ct.includes('json')) { try { json = JSON.parse(text); } catch {} }
+
+      if (!res.ok || !json) {
+        // Server returned an error or non-JSON response
+        const isHtml = text.trim().startsWith('<');
+        let detail: string;
+        if (json?.error) {
+          detail = json.error + (json.detail ? ' — ' + JSON.stringify(json.detail) : '');
+        } else if (isHtml) {
+          detail = `Server returned HTML (status ${res.status}). This usually means:\n` +
+                   `  1. The dev-server crashed on this request — check the terminal running \`npm run dev\` for the real error.\n` +
+                   `  2. The Day 3 schema (\`supabase/schema_day3.sql\`) wasn't applied — missing tables/functions.\n` +
+                   `  3. SUPABASE_SERVICE_ROLE_KEY is wrong in .env.local.`;
+        } else {
+          detail = `HTTP ${res.status}: ${text.slice(0, 300) || '(empty body)'}`;
+        }
+        throw new Error(detail);
+      }
+
+      setSavedId(json.quotation.id);
+      setHeader((h) => ({ ...h, quote_number: json.quotation.quote_number, status: json.quotation.status }));
+      setSuccess(`Saved as ${json.quotation.quote_number} (${json.quotation.status})`);
+      // Update URL to include the new ID (so refresh = same quote)
+      if (!loadId) router.replace(`/quotation/${json.quotation.id}`);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ----- WhatsApp share -----
+  const onShareWhatsApp = () => {
+    if (!header.customer_name.trim()) {
+      setError('Customer name is required to share via WhatsApp.');
+      return;
+    }
+    const items = rows.filter((r) => r.item_name.trim().length > 0);
+    if (items.length === 0) {
+      setError('Add at least one line item before sharing.');
+      return;
+    }
+    setError(null);
+    // 1. Trigger PDF download first so user can attach it in WhatsApp
+    downloadQuotationPDF(buildPdfData(), undefined, shop);
+    // 2. Open WhatsApp with a pre-filled message after a small delay
+    setTimeout(() => {
+      openWhatsApp({
+        customer_name: header.customer_name,
+        customer_phone: header.customer_phone,
+        quote_number: header.quote_number,
+        items,
+        grand_total: totals.grand,
+        shop_name: shop?.name,
+        shop_phone: shop?.mobile || shop?.phone,
+        gst_mode: header.gst_mode,
+      });
+    }, 400);
+  };
+
+  // ----- Duplicate -----
+  const [duplicating, setDuplicating] = useState(false);
+  const onDuplicate = async () => {
+    if (!savedId) {
+      setError('Save the quotation first before duplicating.');
+      return;
+    }
+    setDuplicating(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/quotations/${savedId}/duplicate`, { method: 'POST' });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+      // Navigate to the new draft
+      router.push(`/quotation/${json.id}`);
+    } catch (e: any) {
+      setError(`Duplicate failed: ${e.message}`);
+    } finally {
+      setDuplicating(false);
+    }
+  };
+
+  // ----- Delete -----
+  const [deleting, setDeleting] = useState(false);
+  const onDelete = async () => {
+    if (!savedId) {
+      setError('Nothing to delete — this quotation isn\'t saved yet.');
+      return;
+    }
+    if (!confirm(`Delete quotation ${header.quote_number ?? ''}? This cannot be undone.`)) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/quotations/${savedId}/delete`, { method: 'POST' });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+      router.push('/quotation/history');
+    } catch (e: any) {
+      setError(`Delete failed: ${e.message}`);
+      setDeleting(false);
+    }
+  };
+
+  // ----- Convert to Sale -----
+  const [converting, setConverting] = useState(false);
+
+  const convertToSale = async () => {
+    if (!savedId) {
+      setError('Save the quotation first before converting to sale.');
+      return;
+    }
+    if (!confirm('Convert this quotation to a SALE? This will reduce inventory for every line item. This cannot be undone.')) {
+      return;
+    }
+    setConverting(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await fetch(`/api/quotations/${savedId}/convert`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notes: header.notes ?? null }),
+      });
+      const text = await res.text();
+      let json: any = null;
+      if (text) { try { json = JSON.parse(text); } catch {} }
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error ?? `HTTP ${res.status}: ${text.slice(0, 200)}`);
+      }
+      setHeader((h) => ({ ...h, status: 'accepted' }));
+      const warn = json.warnings?.length ? ` Warnings: ${json.warnings.join(' | ')}` : '';
+      setSuccess(`Converted to sale: ${json.decremented} items decremented, ${json.skipped} skipped.${warn}`);
+    } catch (e: any) {
+      setError(`Convert failed: ${e.message}`);
+    } finally {
+      setConverting(false);
+    }
+  };
+
+  // ----- render -----
+  return (
+    <div className="space-y-6">
+      {/* HEADER: Customer Info */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-semibold uppercase text-slate-500">Customer Details</h2>
+          {header.quote_number && (
+            <span className="font-mono text-sm bg-slate-100 px-3 py-1 rounded">
+              {header.quote_number} · <em className="not-italic text-slate-600">{header.status}</em>
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label className="text-xs font-medium text-slate-700">Customer Name *</label>
+            <div className="mt-1">
+              <CustomerAutocomplete
+                value={header.customer_name}
+                onChange={(v) => setHeader({ ...header, customer_name: v })}
+                onPickCustomer={(c) => setHeader({
+                  ...header,
+                  customer_name: c.customer_name,
+                  customer_phone: c.customer_phone ?? header.customer_phone,
+                  customer_address: c.customer_address ?? header.customer_address,
+                  customer_gst: c.customer_gst ?? header.customer_gst,
+                })}
+              />
+            </div>
+          </div>
+          <Field label="Phone" value={header.customer_phone}
+            onChange={(v) => setHeader({ ...header, customer_phone: v })} />
+          <Field label="Address" value={header.customer_address}
+            onChange={(v) => setHeader({ ...header, customer_address: v })} className="md:col-span-2" />
+          <Field label="Customer GST (optional)" value={header.customer_gst}
+            onChange={(v) => setHeader({ ...header, customer_gst: v })} />
+          <Field label="Internal Notes" value={header.notes ?? ''}
+            onChange={(v) => setHeader({ ...header, notes: v })} />
+        </div>
+      </section>
+
+      {/* AI ASSISTANT */}
+      <section className="rounded-xl border border-blue-200 bg-blue-50/40 p-5">
+        <h2 className="text-sm font-semibold uppercase text-blue-700 mb-3 flex items-center gap-2">
+          <Sparkles className="h-4 w-4" /> AI Assistant
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+          <div>
+            <label className="text-xs font-medium text-slate-700">Profile</label>
+            <select
+              value={profile}
+              onChange={(e) => setProfile(e.target.value as CustomerProfile)}
+              className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+            >
+              {CUSTOMER_PROFILES.map((p) => (
+                <option key={p} value={p}>{PROFILE_LABELS[p]}</option>
+              ))}
+            </select>
+          </div>
+          <Field label="Budget (₹)" value={budgetInput} onChange={setBudgetInput} type="number" />
+          <Field label="Notes for AI" value={aiNotes} onChange={setAiNotes}
+            placeholder="e.g. needs to run AutoCAD" className="md:col-span-1" />
+          <button
+            type="button"
+            disabled={aiLoading}
+            onClick={runAI}
+            className="rounded-lg bg-brand-accent px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2 h-[34px]"
+          >
+            <Sparkles className="h-4 w-4" />
+            {aiLoading ? 'Thinking…' : 'AI Suggest'}
+          </button>
+        </div>
+        {aiMeta && (
+          <p className="mt-2 text-[11px] text-slate-500">
+            Last AI run: <span className="font-mono">{aiMeta.model}</span> · {aiMeta.ms}ms ·
+            Locked rows are protected from AI changes. 🔒
+          </p>
+        )}
+      </section>
+
+      {/* MESSAGES */}
+      {error && (
+        <div className="rounded border border-red-200 bg-red-50 p-3 flex items-start gap-2">
+          <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0 mt-0.5" />
+          <pre className="text-xs text-red-900 whitespace-pre-wrap break-words flex-1">{error}</pre>
+          <button onClick={() => setError(null)} className="text-red-600">×</button>
+        </div>
+      )}
+      {success && (
+        <div className="rounded border border-emerald-200 bg-emerald-50 p-3 flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          <span className="text-sm text-emerald-900 flex-1">{success}</span>
+        </div>
+      )}
+
+      {/* LINE ITEMS TABLE */}
+      <section className="rounded-xl border border-slate-200 bg-white">
+        <div className="flex items-center justify-between border-b border-slate-200 p-4">
+          <h2 className="text-sm font-semibold uppercase text-slate-500">Configuration</h2>
+          <div className="flex gap-2">
+            <button onClick={resetToDefaultSlots} className="text-xs text-slate-600 hover:underline flex items-center gap-1">
+              <RotateCw className="h-3 w-3" /> Reset rows
+            </button>
+            <button onClick={addRow} className="text-xs text-brand-accent hover:underline flex items-center gap-1">
+              <Plus className="h-3 w-3" /> Add row
+            </button>
+
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-sm">
+            <thead className="bg-slate-50 text-xs uppercase text-slate-600">
+              <tr>
+                <th className="px-2 py-2 w-8">#</th>
+                <th className="px-2 py-2 w-32">Slot</th>
+                <th className="px-2 py-2">Item</th>
+                <th className="px-2 py-2 w-16 text-right">Qty</th>
+                <th className="px-2 py-2 w-28 text-right" title="Per-unit price. Editing recalculates Amount.">Rate</th>
+                <th className="px-2 py-2 w-28 text-right" title="Total amount. Editing back-solves Rate.">Amount</th>
+                <th className="px-2 py-2 w-24"></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rows.map((row, i) => (
+                <tr key={row.id} className={clsx(row.locked && 'bg-amber-50/40')}>
+                    <td className="px-2 py-1.5 text-center text-slate-400 tabular-nums">{i + 1}</td>
+                    <td className="px-2 py-1.5">
+                      <select
+                        value={row.slot}
+                        onChange={(e) => updateRow(row.id!, { slot: e.target.value as Slot })}
+                        className="w-full rounded border border-slate-200 bg-white px-1.5 py-1 text-xs"
+                      >
+                        {SLOTS.map((s) => <option key={s} value={s}>{s}</option>)}
+                      </select>
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <ItemFieldEditable
+                        options={inventory}
+                        value={row.item_name}
+                        inventoryId={row.inventory_id}
+                        category={row.slot}
+                        onTextChange={(text) => onItemTextChange(row.id!, text)}
+                        onPickStock={(opt) => onPickStock(row.id!, opt)}
+                      />
+                      {row.ai_reason && (
+                        <div className="text-[10px] text-blue-600 mt-1 italic">
+                          ✨ {row.ai_reason}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <input type="number" min={0} value={row.quantity}
+                        onChange={(e) => updateRow(row.id!, { quantity: parseInt(e.target.value) || 0 })}
+                        className="w-full text-right tabular-nums rounded border border-slate-200 px-1.5 py-1 text-sm" />
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <input type="number" min={0} step="0.01" value={row.unit_price}
+                        onChange={(e) => updateRow(row.id!, { unit_price: parseFloat(e.target.value) || 0 })}
+                        className="w-full text-right tabular-nums rounded border border-slate-200 px-1.5 py-1 text-sm"
+                        title="Rate. Editing this auto-updates Amount." />
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <input type="number" min={0} step="0.01" value={row.amount}
+                        onChange={(e) => updateRowAmount(row.id!, parseFloat(e.target.value) || 0)}
+                        className="w-full text-right tabular-nums rounded border border-slate-200 px-1.5 py-1 text-sm font-medium"
+                        title="Amount. Editing this back-solves the Rate." />
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <div className="flex items-center justify-end gap-1">
+<button onClick={() => toggleLock(row.id!)}
+                          title={row.locked ? 'Unlock (allow AI changes)' : 'Lock (protect from AI)'}
+                          className={clsx('p-1 rounded', row.locked ? 'text-amber-600 hover:bg-amber-100' : 'text-slate-400 hover:bg-slate-100')}>
+                          {row.locked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
+                        </button>
+                        <button onClick={() => removeRow(row.id!)}
+                          title="Remove row" className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* TOTALS */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* GST Controls */}
+          <div>
+            <h3 className="text-sm font-semibold uppercase text-slate-500 mb-3">Tax & Discount</h3>
+
+            {/* GST mode toggle */}
+            <div className="mb-3">
+              <label className="text-xs font-medium text-slate-700">GST mode</label>
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                <button type="button"
+                  onClick={() => setHeader({ ...header, gst_mode: 'exclusive' })}
+                  className={clsx(
+                    'rounded-lg border px-3 py-2 text-sm text-left transition',
+                    header.gst_mode === 'exclusive'
+                      ? 'border-brand-accent bg-blue-50 text-blue-900 ring-2 ring-blue-200'
+                      : 'border-slate-300 hover:bg-slate-50'
+                  )}>
+                  <div className="font-medium">GST excluded</div>
+                  <div className="text-[10px] text-slate-500 mt-0.5">Prices are pre-tax; GST added on top</div>
+                </button>
+                <button type="button"
+                  onClick={() => setHeader({ ...header, gst_mode: 'inclusive' })}
+                  className={clsx(
+                    'rounded-lg border px-3 py-2 text-sm text-left transition',
+                    header.gst_mode === 'inclusive'
+                      ? 'border-brand-accent bg-blue-50 text-blue-900 ring-2 ring-blue-200'
+                      : 'border-slate-300 hover:bg-slate-50'
+                  )}>
+                  <div className="font-medium">GST included</div>
+                  <div className="text-[10px] text-slate-500 mt-0.5">Prices already contain GST</div>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Discount (₹)" type="number" value={String(header.discount)}
+                onChange={(v) => setHeader({ ...header, discount: parseFloat(v) || 0 })} />
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="CGST %" type="number" value={String(header.cgst_pct)}
+                  onChange={(v) => setHeader({ ...header, cgst_pct: parseFloat(v) || 0 })} />
+                <Field label="SGST %" type="number" value={String(header.sgst_pct)}
+                  onChange={(v) => setHeader({ ...header, sgst_pct: parseFloat(v) || 0 })} />
+              </div>
+            </div>
+          </div>
+
+          {/* Totals */}
+          <div>
+            <h3 className="text-sm font-semibold uppercase text-slate-500 mb-3">Totals</h3>
+            <dl className="space-y-1 text-sm">
+              {header.gst_mode === 'inclusive' ? (
+                <>
+                  <TotalRow label="Gross (incl. GST)" value={totals.subtotal + totals.cgst + totals.sgst} />
+                  {header.discount > 0 && <TotalRow label="Discount" value={-header.discount} />}
+                  <TotalRow label="Taxable value" value={totals.subtotal} />
+                  <TotalRow label={`CGST (${header.cgst_pct}%) incl.`} value={totals.cgst} />
+                  <TotalRow label={`SGST (${header.sgst_pct}%) incl.`} value={totals.sgst} />
+                </>
+              ) : (
+                <>
+                  <TotalRow label="Subtotal" value={totals.subtotal} />
+                  {header.discount > 0 && <TotalRow label="Discount" value={-header.discount} />}
+                  <TotalRow label={`CGST (${header.cgst_pct}%)`} value={totals.cgst} />
+                  <TotalRow label={`SGST (${header.sgst_pct}%)`} value={totals.sgst} />
+                </>
+              )}
+              <div className="border-t border-slate-200 pt-2 mt-2">
+                <TotalRow label="Grand Total" value={totals.grand} bold />
+              </div>
+              <div className="mt-3 text-xs text-slate-600 italic">
+                <strong>In words:</strong> {numberToWordsIN(totals.grand)}
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      {/* ACTIONS */}
+      <div className="flex flex-wrap items-center justify-between gap-3 sticky bottom-4 z-20 rounded-xl bg-white border border-slate-300 shadow-lg p-4">
+        <div className="text-xs text-slate-500">
+          {savedId ? `Editing ${header.quote_number}` : 'New quotation (unsaved)'}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={onPreview}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 flex items-center gap-2">
+            <Eye className="h-4 w-4" /> Preview
+          </button>
+          <button onClick={onDownload}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 flex items-center gap-2">
+            <Download className="h-4 w-4" /> Download PDF
+          </button>
+          <button onClick={onPrint}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 flex items-center gap-2">
+            <Printer className="h-4 w-4" /> Print
+          </button>
+          <button onClick={onShareWhatsApp}
+            className="rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700 flex items-center gap-2"
+            title="Downloads the PDF + opens WhatsApp with a pre-filled message">
+            <MessageCircle className="h-4 w-4" /> WhatsApp
+          </button>
+          <span className="w-px bg-slate-300 mx-1" />
+          <button onClick={() => save('draft')} disabled={saving}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 flex items-center gap-2">
+            <Save className="h-4 w-4" />
+            {saving ? 'Saving…' : 'Save Draft'}
+          </button>
+          <button onClick={() => save('sent')} disabled={saving}
+            className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50 flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4" />
+            Save & Mark Sent
+          </button>
+          {savedId && header.status !== 'accepted' && (
+            <button onClick={convertToSale} disabled={converting || saving}
+              className="rounded-lg bg-amber-600 px-3 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-50 flex items-center gap-2"
+              title="Reduce inventory for every line item">
+              <PackageCheck className="h-4 w-4" />
+              {converting ? 'Converting…' : 'Convert to Sale'}
+            </button>
+          )}
+          {header.status === 'accepted' && (
+            <span className="inline-flex items-center gap-1 px-3 py-2 rounded bg-emerald-100 text-emerald-800 text-sm">
+              <PackageCheck className="h-4 w-4" /> Sold
+            </span>
+          )}
+          {savedId && (
+            <>
+              <span className="w-px bg-slate-300 mx-1" />
+              <button onClick={onDuplicate} disabled={duplicating}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 flex items-center gap-2"
+                title="Create a new draft with the same items">
+                {duplicating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
+                Duplicate
+              </button>
+              {header.status !== 'accepted' && (
+                <button onClick={onDelete} disabled={deleting}
+                  className="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 flex items-center gap-2">
+                  {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  Delete
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    {previewUrl && (
+        <PreviewModal url={previewUrl} onClose={() => { URL.revokeObjectURL(previewUrl); setPreviewUrl(null); }} />
+      )}
+    </div>
+  );
+}
+
+function PreviewModal({ url, onClose }: { url: string; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-40 bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-5xl h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2">
+          <h3 className="font-semibold text-sm">PDF Preview</h3>
+          <button onClick={onClose} className="text-sm text-slate-500 hover:text-slate-900">Close ×</button>
+        </div>
+        <iframe src={url} className="flex-1 w-full" title="PDF preview" />
+      </div>
+    </div>
+  );
+}
+
+// ----- small helpers -----
+
+function Field({
+  label, value, onChange, type = 'text', placeholder, className,
+}: {
+  label: string; value: string; onChange: (v: string) => void;
+  type?: string; placeholder?: string; className?: string;
+}) {
+  return (
+    <div className={className}>
+      <label className="text-xs font-medium text-slate-700">{label}</label>
+      <input
+        type={type}
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+      />
+    </div>
+  );
+}
+
+function TotalRow({ label, value, bold }: { label: string; value: number; bold?: boolean }) {
+  return (
+    <div className={clsx('flex justify-between', bold && 'text-base font-bold')}>
+      <dt>{label}:</dt>
+      <dd className="tabular-nums">₹{value.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</dd>
+    </div>
+  );
+}
