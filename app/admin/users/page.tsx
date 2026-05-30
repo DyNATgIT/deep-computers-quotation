@@ -55,69 +55,69 @@ export default function UsersPage() {
   };
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-4">
+    <div className="p-6 md:p-10 max-w-4xl mx-auto space-y-7 animate-fade-in">
       <header>
-        <h1 className="text-2xl font-bold">User Management</h1>
-        <p className="text-sm text-slate-600 mt-1">
+        <h1 className="text-4xl font-extrabold tracking-[-0.03em] text-ink">User Management</h1>
+        <p className="text-sm text-ink-muted mt-1">
           Promote staff to admin or demote them. Admin-only page.
         </p>
       </header>
 
       {error && (
-        <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-900 flex items-start gap-2">
+        <div className="card border-status-danger-border bg-status-danger-bg p-3 text-sm text-status-danger flex items-start gap-2">
           <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+      <div className="card p-0 overflow-hidden">
         <table className="min-w-full text-sm">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-600">
+          <thead className="bg-canvas-subtle border-b border-line-subtle">
             <tr>
-              <th className="px-3 py-2 text-left">User</th>
-              <th className="px-3 py-2 text-left">Role</th>
-              <th className="px-3 py-2 text-left">Joined</th>
-              <th className="px-3 py-2"></th>
+              <th className="px-4 py-3 text-left label">User</th>
+              <th className="px-4 py-3 text-left label">Role</th>
+              <th className="px-4 py-3 text-left label">Joined</th>
+              <th className="px-4 py-3"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line-subtle">
             {loading ? (
-              <tr><td colSpan={4} className="p-6 text-center text-slate-500">Loading…</td></tr>
+              <tr><td colSpan={4} className="p-8 text-center text-ink-muted">Loading…</td></tr>
             ) : users.length === 0 ? (
-              <tr><td colSpan={4} className="p-6 text-center text-slate-500">No users yet</td></tr>
+              <tr><td colSpan={4} className="p-8 text-center text-ink-muted">No users yet</td></tr>
             ) : (
               users.map((u) => (
                 <tr key={u.id}>
-                  <td className="px-3 py-2">
+                  <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       {u.role === 'admin'
-                        ? <Shield className="h-4 w-4 text-blue-600" />
-                        : <User className="h-4 w-4 text-slate-400" />}
+                        ? <Shield className="h-4 w-4 text-dc-blue" />
+                        : <User className="h-4 w-4 text-ink-faint" />}
                       <div>
-                        <div className="text-sm">{u.email}</div>
-                        {u.full_name && <div className="text-xs text-slate-500">{u.full_name}</div>}
+                        <div className="text-sm text-ink">{u.email}</div>
+                        {u.full_name && <div className="text-xs text-ink-muted">{u.full_name}</div>}
                       </div>
                     </div>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-4 py-3">
                     <span className={clsx(
-                      'inline-block px-2 py-0.5 rounded text-xs',
-                      u.role === 'admin' ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-700',
+                      'pill',
+                      u.role === 'admin' ? 'bg-dc-blue-soft text-dc-blue border border-dc-blue/15' : 'bg-canvas-subtle text-ink-muted border border-line',
                     )}>
                       {u.role}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-xs text-slate-500">
+                  <td className="px-4 py-3 text-xs text-ink-muted">
                     {new Date(u.created_at).toLocaleDateString('en-IN', {
                       day: '2-digit', month: 'short', year: 'numeric',
                     })}
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="px-4 py-3 text-right">
                     {u.role === 'admin' ? (
                       <button
                         onClick={() => updateRole(u.id, 'salesperson')}
                         disabled={savingId === u.id}
-                        className="text-xs text-slate-600 hover:text-red-700 disabled:opacity-40"
+                        className="text-xs text-ink-muted hover:text-status-danger disabled:opacity-40 transition-colors"
                       >
                         {savingId === u.id ? '…' : 'Demote to salesperson'}
                       </button>
@@ -125,7 +125,7 @@ export default function UsersPage() {
                       <button
                         onClick={() => updateRole(u.id, 'admin')}
                         disabled={savingId === u.id}
-                        className="text-xs text-brand-accent hover:underline disabled:opacity-40"
+                        className="text-xs text-dc-blue hover:text-dc-blue disabled:opacity-40 transition-colors"
                       >
                         {savingId === u.id ? '…' : 'Promote to admin'}
                       </button>
@@ -138,8 +138,8 @@ export default function UsersPage() {
         </table>
       </div>
 
-      <p className="text-xs text-slate-500">
-        💡 New users sign up at <code>/signup</code>. The very first user becomes admin automatically;
+      <p className="text-xs text-ink-faint">
+        💡 New users sign up at <code className="text-dc-blue font-mono">/signup</code>. The very first user becomes admin automatically;
         anyone after that joins as salesperson.
       </p>
     </div>

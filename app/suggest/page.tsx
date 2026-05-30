@@ -31,6 +31,7 @@ interface ApiResponse {
   suggestion: SuggestionResult;
   meta: {
     candidate_items: number;
+    ai_model: string;
     ai_attempts: number;
     ai_duration_ms: number;
     validation_warnings: string[];
@@ -85,10 +86,10 @@ export default function SuggestPage() {
   };
 
   return (
-    <div className="p-8 max-w-5xl mx-auto space-y-6">
+    <div className="p-6 md:p-10 max-w-5xl mx-auto space-y-7 animate-fade-in">
       <header>
-        <h1 className="text-2xl font-bold">AI Suggestion (Day 2 — testing)</h1>
-        <p className="text-sm text-slate-600 mt-1">
+        <div><div className="badge-ai inline-flex mb-3"><span>✨</span>Experimental</div><h1 className="text-4xl font-extrabold tracking-[-0.03em] text-ink"><span className="text-gradient-ai">AI Suggestion</span></h1></div>
+        <p className="text-sm text-ink-muted mt-1">
           Pick a profile and budget. The AI will pull from your current stock and suggest a config.
           Day 3 will turn this into a full editable quotation table.
         </p>
@@ -97,15 +98,15 @@ export default function SuggestPage() {
       {/* INPUT FORM */}
       <form
         onSubmit={onSubmit}
-        className="rounded-xl border border-slate-200 bg-white p-5 space-y-4"
+        className="card p-5 md:p-6 space-y-4"
       >
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="text-xs font-medium text-slate-700">Customer Profile</label>
+            <label className="label">Customer Profile</label>
             <select
               value={profile}
               onChange={(e) => setProfile(e.target.value as CustomerProfile)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="input mt-1.5 w-full h-9"
             >
               {CUSTOMER_PROFILES.map((p) => (
                 <option key={p} value={p}>{PROFILE_LABELS[p]}</option>
@@ -114,13 +115,13 @@ export default function SuggestPage() {
           </div>
 
           <div>
-            <label className="text-xs font-medium text-slate-700">Budget (₹) — optional</label>
+            <label className="label">Budget (₹) — optional</label>
             <input
               type="number"
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
               placeholder="e.g. 45000"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="input mt-1.5 w-full h-9"
             />
           </div>
 
@@ -128,7 +129,7 @@ export default function SuggestPage() {
             <button
               type="submit"
               disabled={status === 'loading'}
-              className="w-full rounded-lg bg-brand-accent px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
+              className="btn-ai w-full h-9 flex items-center justify-center gap-2"
             >
               <Sparkles className="h-4 w-4" />
               {status === 'loading' ? 'Thinking…' : 'Get AI Suggestion'}
@@ -137,39 +138,39 @@ export default function SuggestPage() {
         </div>
 
         <div>
-          <label className="text-xs font-medium text-slate-700">Customer Notes (optional)</label>
+          <label className="label">Customer Notes (optional)</label>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="e.g. Customer wants quiet PC, mainly for AutoCAD"
             rows={3}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className="input mt-1.5 w-full h-9"
           />
         </div>
       </form>
 
       {/* LOADING */}
       {status === 'loading' && (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
-          <Cpu className="mx-auto h-10 w-10 text-brand-accent animate-pulse" />
-          <p className="mt-3 text-slate-600">Gemini is selecting the best parts from your stock…</p>
-          <p className="mt-1 text-xs text-slate-400">Usually takes 3–8 seconds</p>
+        <div className="card p-12 text-center">
+          <Cpu className="mx-auto h-10 w-10 text-dc-blue animate-pulse" />
+          <p className="mt-3 text-ink-muted">Gemini is selecting the best parts from your stock…</p>
+          <p className="mt-1 text-xs text-ink-faint">Usually takes 3–8 seconds</p>
         </div>
       )}
 
       {/* ERROR */}
       {status === 'error' && error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-6">
+        <div className="card border-status-danger-border bg-status-danger-bg p-6">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="h-6 w-6 text-red-600 flex-shrink-0" />
+            <AlertTriangle className="h-6 w-6 text-status-danger flex-shrink-0" />
             <div className="flex-1 min-w-0">
-              <h3 className="font-semibold text-red-900">AI suggestion failed</h3>
-              <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-red-100 p-3 text-xs text-red-900">
+              <h3 className="font-semibold text-status-danger">AI suggestion failed</h3>
+              <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-status-danger-bg border border-status-danger-border p-3 text-xs text-status-danger/90">
                 {error}
               </pre>
               <button
                 onClick={() => navigator.clipboard.writeText(error)}
-                className="mt-3 text-sm font-medium text-slate-600 hover:underline"
+                className="mt-3 text-sm text-ink-muted hover:text-ink transition-colors"
               >
                 Copy error
               </button>
@@ -192,20 +193,21 @@ function SuggestionResultView({ data }: { data: ApiResponse }) {
   return (
     <div className="space-y-4">
       {/* Header card */}
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+      <div className="card border-status-success-border bg-status-success-bg p-5">
         <div className="flex items-start gap-3">
-          <CheckCircle2 className="h-6 w-6 text-emerald-600 flex-shrink-0" />
+          <CheckCircle2 className="h-6 w-6 text-status-success flex-shrink-0" />
           <div className="flex-1">
-            <h2 className="text-xl font-bold text-emerald-900">{suggestion.configuration_name}</h2>
-            <p className="mt-1 text-sm text-emerald-800">{suggestion.expert_note}</p>
-            <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-600">
+            <h2 className="text-xl font-bold text-status-success">{suggestion.configuration_name}</h2>
+            <p className="mt-1 text-sm text-status-success">{suggestion.expert_note}</p>
+            <div className="mt-3 flex flex-wrap gap-3 text-xs text-ink-muted">
               <span className="inline-flex items-center gap-1">
                 <Clock className="h-3 w-3" />
                 {meta.ai_duration_ms}ms · {meta.ai_attempts} attempt{meta.ai_attempts > 1 ? 's' : ''}
               </span>
+              <span className="font-mono text-[10px]">{meta.ai_model}</span>
               <span>{meta.candidate_items} candidate items considered</span>
               {suggestion.has_compromises && (
-                <span className="text-amber-700 font-medium">⚠️ contains compromises</span>
+                <span className="text-status-warning font-medium">⚠️ contains compromises</span>
               )}
             </div>
           </div>
@@ -214,7 +216,7 @@ function SuggestionResultView({ data }: { data: ApiResponse }) {
 
       {/* Validation warnings */}
       {meta.validation_warnings.length > 0 && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <div className="card border-amber-500/30 bg-status-warning-bg p-3 text-xs text-status-warning">
           <strong>Validation warnings (auto-corrected):</strong>
           <ul className="mt-1 list-disc list-inside">
             {meta.validation_warnings.map((w, i) => <li key={i}>{w}</li>)}
@@ -223,26 +225,26 @@ function SuggestionResultView({ data }: { data: ApiResponse }) {
       )}
 
       {/* Items table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="card p-0 overflow-hidden">
         <table className="min-w-full text-sm">
-          <thead className="bg-slate-100 text-left text-xs uppercase text-slate-600">
+          <thead className="bg-canvas-subtle border-b border-line-subtle text-left">
             <tr>
-              <th className="px-3 py-2">Slot</th>
-              <th className="px-3 py-2">Item</th>
-              <th className="px-3 py-2 text-right">Qty</th>
-              <th className="px-3 py-2 text-right">Unit Price</th>
-              <th className="px-3 py-2 text-right">Amount</th>
-              <th className="px-3 py-2">Why?</th>
+              <th className="px-3 py-2.5 label">Slot</th>
+              <th className="px-3 py-2.5 label">Item</th>
+              <th className="px-3 py-2.5 text-right label">Qty</th>
+              <th className="px-3 py-2.5 text-right label">Unit Price</th>
+              <th className="px-3 py-2.5 text-right label">Amount</th>
+              <th className="px-3 py-2.5 label">Why?</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line-subtle">
             {suggestion.items.map((item, i) => (
               <tr key={i} className={clsx(!item.item_name && 'opacity-50')}>
                 <td className="px-3 py-2 font-medium">{item.slot}</td>
                 <td className="px-3 py-2">
-                  {item.item_name ?? <span className="italic text-slate-400">— not filled —</span>}
+                  {item.item_name ?? <span className="italic text-ink-faint">— not filled —</span>}
                   {item.warning && (
-                    <div className="text-xs text-amber-700 mt-0.5">⚠ {item.warning}</div>
+                    <div className="text-xs text-status-warning mt-0.5">⚠ {item.warning}</div>
                   )}
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums">{item.quantity}</td>
@@ -252,14 +254,14 @@ function SuggestionResultView({ data }: { data: ApiResponse }) {
                 <td className="px-3 py-2 text-right tabular-nums font-medium">
                   {item.item_name ? `₹${(item.unit_price * item.quantity).toLocaleString('en-IN')}` : '—'}
                 </td>
-                <td className="px-3 py-2 text-xs text-slate-500 max-w-xs">{item.reason}</td>
+                <td className="px-3 py-2 text-xs text-ink-muted max-w-xs">{item.reason}</td>
               </tr>
             ))}
           </tbody>
-          <tfoot className="bg-slate-50 font-semibold">
+          <tfoot className="bg-canvas-subtle border-t border-line-subtle font-semibold">
             <tr>
-              <td colSpan={4} className="px-3 py-2 text-right">Total:</td>
-              <td className="px-3 py-2 text-right tabular-nums text-lg">
+              <td colSpan={4} className="px-3 py-3 text-right label">Total</td>
+              <td className="px-3 py-3 text-right tabular-nums text-lg font-mono font-bold text-gradient">
                 ₹{suggestion.total_price.toLocaleString('en-IN')}
               </td>
               <td></td>
@@ -270,7 +272,7 @@ function SuggestionResultView({ data }: { data: ApiResponse }) {
 
       {/* Empty slots */}
       {suggestion.empty_slots.length > 0 && (
-        <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+        <div className="card p-3 text-xs text-ink-muted">
           <strong>Slots left empty:</strong>{' '}
           {suggestion.empty_slots.join(', ')} — either not relevant for this profile, or no matching stock.
         </div>

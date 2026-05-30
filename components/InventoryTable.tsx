@@ -47,18 +47,18 @@ export default function InventoryTable({ refreshKey }: { refreshKey?: number }) 
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-faint" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search items…"
-            className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm"
+            className="input w-full pl-9 pr-3 h-10"
           />
         </div>
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          className="input h-10 px-3 pr-8"
         >
           <option value="">All categories</option>
           {SLOTS.map((s) => (
@@ -75,46 +75,46 @@ export default function InventoryTable({ refreshKey }: { refreshKey?: number }) 
         </label>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="card p-0 overflow-hidden">
         <table className="min-w-full text-sm">
-          <thead className="bg-slate-100 text-xs uppercase text-slate-600">
+          <thead className="bg-canvas-subtle border-b border-line-subtle">
             <tr>
-              <th className="px-3 py-2 text-left">Item</th>
-              <th className="px-3 py-2 text-left">Category</th>
-              <th className="px-3 py-2 text-left">Brand</th>
-              <th className="px-3 py-2 text-right">Qty</th>
-              <th className="px-3 py-2 text-right">Rate</th>
-              <th className="px-3 py-2 text-right">Stock Value</th>
+              <th className="px-4 py-3 text-left label">Item</th>
+              <th className="px-4 py-3 text-left label">Category</th>
+              <th className="px-4 py-3 text-left label">Brand</th>
+              <th className="px-4 py-3 text-right label">Qty</th>
+              <th className="px-4 py-3 text-right label">Rate</th>
+              <th className="px-4 py-3 text-right label">Stock Value</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line-subtle">
             {loading ? (
-              <tr><td colSpan={6} className="p-6 text-center text-slate-500">Loading…</td></tr>
+              <tr><td colSpan={6} className="p-8 text-center text-ink-muted">Loading…</td></tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="p-10 text-center text-slate-500">
-                  <Package className="mx-auto h-8 w-8 text-slate-300" />
+                <td colSpan={6} className="p-12 text-center text-ink-muted">
+                  <Package className="mx-auto h-10 w-10 text-ink-faint" />
                   <p className="mt-2">No inventory yet — upload your Tally export above.</p>
                 </td>
               </tr>
             ) : (
               filtered.map((r) => (
                 <tr key={r.id}>
-                  <td className="px-3 py-2 max-w-md truncate" title={r.item_name}>{r.item_name}</td>
+                  <td className="px-4 py-3 max-w-md truncate text-ink" title={r.item_name}>{r.item_name}</td>
                   <td className="px-3 py-2">
                     <span className={clsx(
-                      'inline-block rounded px-2 py-0.5 text-xs',
-                      r.category ? 'bg-slate-100 text-slate-700' : 'bg-amber-100 text-amber-800',
+                      'pill',
+                      r.category ? 'bg-canvas-subtle text-ink-muted border border-line' : 'bg-status-warning-bg text-status-warning border border-status-warning-border',
                     )}>
                       {r.category ?? 'Unset'}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-slate-600">{r.brand ?? '—'}</td>
-                  <td className={clsx('px-3 py-2 text-right tabular-nums', r.quantity <= 0 && 'text-red-600')}>
+                  <td className="px-4 py-3 text-ink-muted">{r.brand ?? '—'}</td>
+                  <td className={clsx('px-4 py-3 text-right tabular-nums font-mono', r.quantity <= 0 ? 'text-status-danger' : 'text-ink')}>
                     {r.quantity}
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums">₹{r.price.toLocaleString('en-IN')}</td>
-                  <td className="px-3 py-2 text-right tabular-nums font-medium">
+                  <td className="px-4 py-3 text-right tabular-nums font-mono text-ink-muted">₹{r.price.toLocaleString('en-IN')}</td>
+                  <td className="px-4 py-3 text-right tabular-nums font-mono font-semibold text-ink">
                     ₹{(r.price * r.quantity).toLocaleString('en-IN')}
                   </td>
                 </tr>
@@ -122,10 +122,10 @@ export default function InventoryTable({ refreshKey }: { refreshKey?: number }) 
             )}
           </tbody>
           {filtered.length > 0 && (
-            <tfoot className="bg-slate-50 text-sm font-semibold">
+            <tfoot className="bg-canvas-subtle border-t border-line-subtle text-sm font-semibold">
               <tr>
-                <td colSpan={5} className="px-3 py-2 text-right">Total stock value:</td>
-                <td className="px-3 py-2 text-right tabular-nums">₹{totalValue.toLocaleString('en-IN')}</td>
+                <td colSpan={5} className="px-4 py-3 text-right label">Total stock value</td>
+                <td className="px-4 py-3 text-right tabular-nums font-mono text-gradient text-base">₹{totalValue.toLocaleString('en-IN')}</td>
               </tr>
             </tfoot>
           )}

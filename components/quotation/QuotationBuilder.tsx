@@ -567,18 +567,18 @@ export default function QuotationBuilder({ loadId }: Props) {
   return (
     <div className="space-y-6">
       {/* HEADER: Customer Info */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
+      <section className="card p-5 md:p-6">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold uppercase text-slate-500">Customer Details</h2>
+          <h2 className="section-heading">Customer Details</h2>
           {header.quote_number && (
-            <span className="font-mono text-sm bg-slate-100 px-3 py-1 rounded">
-              {header.quote_number} · <em className="not-italic text-slate-600">{header.status}</em>
+            <span className="font-mono text-xs bg-canvas-subtle border border-line px-3 py-1.5 rounded-lg">
+              {header.quote_number} · <em className="not-italic text-ink-muted">{header.status}</em>
             </span>
           )}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <label className="text-xs font-medium text-slate-700">Customer Name *</label>
+            <label className="label">Customer Name *</label>
             <div className="mt-1">
               <CustomerAutocomplete
                 value={header.customer_name}
@@ -605,17 +605,17 @@ export default function QuotationBuilder({ loadId }: Props) {
       </section>
 
       {/* AI ASSISTANT */}
-      <section className="rounded-xl border border-blue-200 bg-blue-50/40 p-5">
-        <h2 className="text-sm font-semibold uppercase text-blue-700 mb-3 flex items-center gap-2">
+      <section className="card relative overflow-hidden p-5 md:p-6">
+        <h2 className="section-heading flex items-center gap-2 mb-3 flex items-center gap-2">
           <Sparkles className="h-4 w-4" /> AI Assistant
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
           <div>
-            <label className="text-xs font-medium text-slate-700">Profile</label>
+            <label className="label">Profile</label>
             <select
               value={profile}
               onChange={(e) => setProfile(e.target.value as CustomerProfile)}
-              className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+              className="input mt-1.5 w-full h-9"
             >
               {CUSTOMER_PROFILES.map((p) => (
                 <option key={p} value={p}>{PROFILE_LABELS[p]}</option>
@@ -629,14 +629,14 @@ export default function QuotationBuilder({ loadId }: Props) {
             type="button"
             disabled={aiLoading}
             onClick={runAI}
-            className="rounded-lg bg-brand-accent px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2 h-[34px]"
+            className="btn-ai h-9 flex items-center justify-center gap-2"
           >
             <Sparkles className="h-4 w-4" />
             {aiLoading ? 'Thinking…' : 'AI Suggest'}
           </button>
         </div>
         {aiMeta && (
-          <p className="mt-2 text-[11px] text-slate-500">
+          <p className="mt-3 text-[11px] text-ink-faint flex items-center gap-2">
             Last AI run: <span className="font-mono">{aiMeta.model}</span> · {aiMeta.ms}ms ·
             Locked rows are protected from AI changes. 🔒
           </p>
@@ -645,28 +645,28 @@ export default function QuotationBuilder({ loadId }: Props) {
 
       {/* MESSAGES */}
       {error && (
-        <div className="rounded border border-red-200 bg-red-50 p-3 flex items-start gap-2">
-          <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0 mt-0.5" />
-          <pre className="text-xs text-red-900 whitespace-pre-wrap break-words flex-1">{error}</pre>
-          <button onClick={() => setError(null)} className="text-red-600">×</button>
+        <div className="card border-status-danger-border bg-status-danger-bg p-3 flex items-start gap-2">
+          <AlertTriangle className="h-4 w-4 text-status-danger flex-shrink-0 mt-0.5" />
+          <pre className="text-xs text-status-danger/90 whitespace-pre-wrap break-words flex-1">{error}</pre>
+          <button onClick={() => setError(null)} className="text-status-danger hover:text-status-danger text-lg leading-none">×</button>
         </div>
       )}
       {success && (
-        <div className="rounded border border-emerald-200 bg-emerald-50 p-3 flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          <span className="text-sm text-emerald-900 flex-1">{success}</span>
+        <div className="card border-status-success-border bg-status-success-bg p-3 flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 text-status-success" />
+          <span className="text-sm text-status-success flex-1">{success}</span>
         </div>
       )}
 
       {/* LINE ITEMS TABLE */}
-      <section className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex items-center justify-between border-b border-slate-200 p-4">
-          <h2 className="text-sm font-semibold uppercase text-slate-500">Configuration</h2>
+      <section className="card p-0 overflow-hidden">
+        <div className="flex items-center justify-between border-b border-line-subtle px-5 py-4">
+          <h2 className="section-heading">Configuration</h2>
           <div className="flex gap-2">
-            <button onClick={resetToDefaultSlots} className="text-xs text-slate-600 hover:underline flex items-center gap-1">
+            <button onClick={resetToDefaultSlots} className="text-xs text-ink-muted hover:text-ink transition-colors flex items-center gap-1">
               <RotateCw className="h-3 w-3" /> Reset rows
             </button>
-            <button onClick={addRow} className="text-xs text-brand-accent hover:underline flex items-center gap-1">
+            <button onClick={addRow} className="text-xs text-dc-blue hover:text-dc-blue transition-colors flex items-center gap-1">
               <Plus className="h-3 w-3" /> Add row
             </button>
 
@@ -675,31 +675,34 @@ export default function QuotationBuilder({ loadId }: Props) {
 
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-600">
+            <thead className="bg-canvas-subtle border-b border-line-subtle">
               <tr>
-                <th className="px-2 py-2 w-8">#</th>
-                <th className="px-2 py-2 w-32">Slot</th>
-                <th className="px-2 py-2">Item</th>
-                <th className="px-2 py-2 w-16 text-right">Qty</th>
-                <th className="px-2 py-2 w-28 text-right" title="Per-unit price. Editing recalculates Amount.">Rate</th>
-                <th className="px-2 py-2 w-28 text-right" title="Total amount. Editing back-solves Rate.">Amount</th>
-                <th className="px-2 py-2 w-24"></th>
+                <th className="px-3 py-2.5 w-8 text-left label">#</th>
+                <th className="px-3 py-2.5 w-32 text-left label">Slot</th>
+                <th className="px-3 py-2.5 text-left label">Item</th>
+                <th className="px-3 py-2.5 w-16 text-right label">Qty</th>
+                <th className="px-3 py-2.5 w-28 text-right label" title="Per-unit price. Editing recalculates Amount.">Rate</th>
+                <th className="px-3 py-2.5 w-28 text-right label" title="Total amount. Editing back-solves Rate.">Amount</th>
+                <th className="px-3 py-2.5 w-24"></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line-subtle">
               {rows.map((row, i) => (
-                <tr key={row.id} className={clsx(row.locked && 'bg-amber-50/40')}>
-                    <td className="px-2 py-1.5 text-center text-slate-400 tabular-nums">{i + 1}</td>
-                    <td className="px-2 py-1.5">
+                <tr key={row.id} className={clsx(
+                    'transition-colors hover:bg-canvas-subtle',
+                    row.locked && 'bg-status-warning-bg'
+                  )}>
+                    <td className="px-3 py-2 text-center text-ink-faint tabular-nums font-mono text-xs">{i + 1}</td>
+                    <td className="px-3 py-2">
                       <select
                         value={row.slot}
                         onChange={(e) => updateRow(row.id!, { slot: e.target.value as Slot })}
-                        className="w-full rounded border border-slate-200 bg-white px-1.5 py-1 text-xs"
+                        className="input w-full h-8 text-xs px-1.5"
                       >
                         {SLOTS.map((s) => <option key={s} value={s}>{s}</option>)}
                       </select>
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className="px-3 py-2">
                       <ItemFieldEditable
                         options={inventory}
                         value={row.item_name}
@@ -709,37 +712,37 @@ export default function QuotationBuilder({ loadId }: Props) {
                         onPickStock={(opt) => onPickStock(row.id!, opt)}
                       />
                       {row.ai_reason && (
-                        <div className="text-[10px] text-blue-600 mt-1 italic">
+                        <div className="text-[10px] text-dc-blue/90 mt-1 italic flex items-center gap-1">
                           ✨ {row.ai_reason}
                         </div>
                       )}
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className="px-3 py-2">
                       <input type="number" min={0} value={row.quantity}
                         onChange={(e) => updateRow(row.id!, { quantity: parseInt(e.target.value) || 0 })}
-                        className="w-full text-right tabular-nums rounded border border-slate-200 px-1.5 py-1 text-sm" />
+                        className="input w-full h-8 text-right tabular-nums px-2 text-sm" />
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className="px-3 py-2">
                       <input type="number" min={0} step="0.01" value={row.unit_price}
                         onChange={(e) => updateRow(row.id!, { unit_price: parseFloat(e.target.value) || 0 })}
-                        className="w-full text-right tabular-nums rounded border border-slate-200 px-1.5 py-1 text-sm"
+                        className="input w-full h-8 text-right tabular-nums px-2 text-sm"
                         title="Rate. Editing this auto-updates Amount." />
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className="px-3 py-2">
                       <input type="number" min={0} step="0.01" value={row.amount}
                         onChange={(e) => updateRowAmount(row.id!, parseFloat(e.target.value) || 0)}
-                        className="w-full text-right tabular-nums rounded border border-slate-200 px-1.5 py-1 text-sm font-medium"
+                        className="input w-full h-8 text-right tabular-nums px-2 text-sm font-medium font-mono"
                         title="Amount. Editing this back-solves the Rate." />
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className="px-3 py-2">
                       <div className="flex items-center justify-end gap-1">
 <button onClick={() => toggleLock(row.id!)}
                           title={row.locked ? 'Unlock (allow AI changes)' : 'Lock (protect from AI)'}
-                          className={clsx('p-1 rounded', row.locked ? 'text-amber-600 hover:bg-amber-100' : 'text-slate-400 hover:bg-slate-100')}>
+                          className={clsx('p-1.5 rounded-md transition-all', row.locked ? 'text-status-warning bg-status-warning-bg hover:bg-status-warning-bg' : 'text-ink-faint hover:text-ink-muted hover:bg-canvas-subtle')}>
                           {row.locked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
                         </button>
                         <button onClick={() => removeRow(row.id!)}
-                          title="Remove row" className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50">
+                          title="Remove row" className="p-1.5 rounded-md text-ink-faint hover:text-status-danger hover:bg-status-danger-bg transition-all">
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
@@ -752,37 +755,37 @@ export default function QuotationBuilder({ loadId }: Props) {
       </section>
 
       {/* TOTALS */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
+      <section className="card p-5 md:p-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* GST Controls */}
           <div>
-            <h3 className="text-sm font-semibold uppercase text-slate-500 mb-3">Tax & Discount</h3>
+            <h3 className="section-heading mb-3">Tax & Discount</h3>
 
             {/* GST mode toggle */}
             <div className="mb-3">
-              <label className="text-xs font-medium text-slate-700">GST mode</label>
+              <label className="label">GST mode</label>
               <div className="mt-1 grid grid-cols-2 gap-2">
                 <button type="button"
                   onClick={() => setHeader({ ...header, gst_mode: 'exclusive' })}
                   className={clsx(
-                    'rounded-lg border px-3 py-2 text-sm text-left transition',
+                    'rounded-xl border px-3 py-2.5 text-sm text-left transition-all',
                     header.gst_mode === 'exclusive'
-                      ? 'border-brand-accent bg-blue-50 text-blue-900 ring-2 ring-blue-200'
-                      : 'border-slate-300 hover:bg-slate-50'
+                      ? 'border-dc-blue/30 bg-dc-blue-soft text-dc-blue shadow-[0_0_0_3px_rgba(30,136,229,0.10)]'
+                      : 'border-line bg-canvas-subtle hover:bg-canvas-muted text-ink-muted'
                   )}>
-                  <div className="font-medium">GST excluded</div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">Prices are pre-tax; GST added on top</div>
+                  <div className="font-semibold">GST excluded</div>
+                  <div className="text-[10px] opacity-70 mt-0.5">Pre-tax · GST added on top</div>
                 </button>
                 <button type="button"
                   onClick={() => setHeader({ ...header, gst_mode: 'inclusive' })}
                   className={clsx(
-                    'rounded-lg border px-3 py-2 text-sm text-left transition',
+                    'rounded-xl border px-3 py-2.5 text-sm text-left transition-all',
                     header.gst_mode === 'inclusive'
-                      ? 'border-brand-accent bg-blue-50 text-blue-900 ring-2 ring-blue-200'
-                      : 'border-slate-300 hover:bg-slate-50'
+                      ? 'border-dc-purple/30 bg-dc-purple-soft text-dc-blue shadow-[0_0_0_3px_rgba(126,87,194,0.10)]'
+                      : 'border-line bg-canvas-subtle hover:bg-canvas-muted text-ink-muted'
                   )}>
-                  <div className="font-medium">GST included</div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">Prices already contain GST</div>
+                  <div className="font-semibold">GST included</div>
+                  <div className="text-[10px] opacity-70 mt-0.5">Prices already contain GST</div>
                 </button>
               </div>
             </div>
@@ -801,7 +804,7 @@ export default function QuotationBuilder({ loadId }: Props) {
 
           {/* Totals */}
           <div>
-            <h3 className="text-sm font-semibold uppercase text-slate-500 mb-3">Totals</h3>
+            <h3 className="section-heading mb-3">Totals</h3>
             <dl className="space-y-1 text-sm">
               {header.gst_mode === 'inclusive' ? (
                 <>
@@ -819,10 +822,10 @@ export default function QuotationBuilder({ loadId }: Props) {
                   <TotalRow label={`SGST (${header.sgst_pct}%)`} value={totals.sgst} />
                 </>
               )}
-              <div className="border-t border-slate-200 pt-2 mt-2">
+              <div className="border-t border-line pt-2 mt-2">
                 <TotalRow label="Grand Total" value={totals.grand} bold />
               </div>
-              <div className="mt-3 text-xs text-slate-600 italic">
+              <div className="mt-4 p-3 rounded-lg bg-canvas-subtle border border-line-subtle text-xs text-ink-muted italic">
                 <strong>In words:</strong> {numberToWordsIN(totals.grand)}
               </div>
             </dl>
@@ -831,42 +834,42 @@ export default function QuotationBuilder({ loadId }: Props) {
       </section>
 
       {/* ACTIONS */}
-      <div className="flex flex-wrap items-center justify-between gap-3 sticky bottom-4 z-20 rounded-xl bg-white border border-slate-300 shadow-lg p-4">
-        <div className="text-xs text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-3 sticky bottom-4 z-20 card-elevated p-3 px-4">
+        <div className="text-[11px] text-ink-faint">
           {savedId ? `Editing ${header.quote_number}` : 'New quotation (unsaved)'}
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={onPreview}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 flex items-center gap-2">
+            className="btn-ghost h-9 flex items-center gap-2">
             <Eye className="h-4 w-4" /> Preview
           </button>
           <button onClick={onDownload}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 flex items-center gap-2">
+            className="btn-ghost h-9 flex items-center gap-2">
             <Download className="h-4 w-4" /> Download PDF
           </button>
           <button onClick={onPrint}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 flex items-center gap-2">
+            className="btn-ghost h-9 flex items-center gap-2">
             <Printer className="h-4 w-4" /> Print
           </button>
           <button onClick={onShareWhatsApp}
-            className="rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700 flex items-center gap-2"
+            className="h-9 px-3 rounded-lg bg-gradient-to-br from-green-500 to-emerald-600 text-white font-semibold shadow-[0_4px_16px_-2px_rgba(16,185,129,0.4)] hover:shadow-[0_6px_24px_-2px_rgba(16,185,129,0.55)] hover:-translate-y-px transition-all flex items-center gap-2"
             title="Downloads the PDF + opens WhatsApp with a pre-filled message">
             <MessageCircle className="h-4 w-4" /> WhatsApp
           </button>
           <span className="w-px bg-slate-300 mx-1" />
           <button onClick={() => save('draft')} disabled={saving}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 flex items-center gap-2">
+            className="btn-ghost h-9 flex items-center gap-2">
             <Save className="h-4 w-4" />
             {saving ? 'Saving…' : 'Save Draft'}
           </button>
           <button onClick={() => save('sent')} disabled={saving}
-            className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50 flex items-center gap-2">
+            className="btn-success h-9 flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4" />
             Save & Mark Sent
           </button>
           {savedId && header.status !== 'accepted' && (
             <button onClick={convertToSale} disabled={converting || saving}
-              className="rounded-lg bg-amber-600 px-3 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-50 flex items-center gap-2"
+              className="h-9 px-3 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 text-white font-semibold shadow-[0_4px_16px_-2px_rgba(245,158,11,0.4)] hover:shadow-[0_6px_24px_-2px_rgba(245,158,11,0.55)] hover:-translate-y-px transition-all flex items-center gap-2 disabled:opacity-50"
               title="Reduce inventory for every line item">
               <PackageCheck className="h-4 w-4" />
               {converting ? 'Converting…' : 'Convert to Sale'}
@@ -881,14 +884,14 @@ export default function QuotationBuilder({ loadId }: Props) {
             <>
               <span className="w-px bg-slate-300 mx-1" />
               <button onClick={onDuplicate} disabled={duplicating}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 flex items-center gap-2"
+                className="btn-ghost h-9 flex items-center gap-2"
                 title="Create a new draft with the same items">
                 {duplicating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
                 Duplicate
               </button>
               {header.status !== 'accepted' && (
                 <button onClick={onDelete} disabled={deleting}
-                  className="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 flex items-center gap-2">
+                  className="btn-danger-ghost h-9 flex items-center gap-2">
                   {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                   Delete
                 </button>
@@ -928,13 +931,13 @@ function Field({
 }) {
   return (
     <div className={className}>
-      <label className="text-xs font-medium text-slate-700">{label}</label>
+      <label className="label">{label}</label>
       <input
         type={type}
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+        className="input mt-1.5 w-full h-9"
       />
     </div>
   );
@@ -942,9 +945,9 @@ function Field({
 
 function TotalRow({ label, value, bold }: { label: string; value: number; bold?: boolean }) {
   return (
-    <div className={clsx('flex justify-between', bold && 'text-base font-bold')}>
+    <div className={clsx('flex justify-between items-baseline', bold && 'text-base font-bold pt-2 mt-2 border-t border-line')}>
       <dt>{label}:</dt>
-      <dd className="tabular-nums">₹{value.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</dd>
+      <dd className="tabular-nums font-mono text-ink">₹{value.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</dd>
     </div>
   );
 }

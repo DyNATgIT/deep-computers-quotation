@@ -168,83 +168,83 @@ export default function HistoryPage() {
   }
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-4">
+    <div className="p-6 md:p-10 max-w-6xl mx-auto space-y-7 animate-fade-in">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Quotation History</h1>
-          <p className="text-sm text-slate-600 mt-1">{data.length} quotations total</p>
+          <h1 className="text-4xl font-extrabold tracking-[-0.03em] text-ink">Quotation History</h1>
+          <p className="text-sm text-ink-muted mt-1">{data.length} quotations total</p>
         </div>
         <Link href="/quotation"
-          className="rounded-lg bg-brand-accent px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 flex items-center gap-2">
+          className="btn-brand flex items-center gap-2">
           <Plus className="h-4 w-4" /> New Quotation
         </Link>
       </header>
 
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-faint" />
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search by customer or quote number…"
-          className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm"
+          className="input w-full pl-9 pr-3 h-10"
         />
       </div>
 
       {error && (
-        <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-900">{error}</div>
+        <div className="card border-status-danger-border bg-status-danger-bg p-3 text-sm text-status-danger">{error}</div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="card p-0 overflow-hidden">
         <table className="min-w-full text-sm">
-          <thead className="bg-slate-100 text-xs uppercase text-slate-600">
+          <thead className="bg-canvas-subtle border-b border-line-subtle">
             <tr>
-              <th className="px-3 py-2 text-left">Quote #</th>
-              <th className="px-3 py-2 text-left">Customer</th>
-              <th className="px-3 py-2 text-left">Status</th>
-              <th className="px-3 py-2 text-right">Amount</th>
-              <th className="px-3 py-2 text-left">Date</th>
+              <th className="px-4 py-3 text-left label">Quote #</th>
+              <th className="px-4 py-3 text-left label">Customer</th>
+              <th className="px-4 py-3 text-left label">Status</th>
+              <th className="px-4 py-3 text-right label">Amount</th>
+              <th className="px-4 py-3 text-left label">Date</th>
               <th className="px-3 py-2"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line-subtle">
             {loading ? (
-              <tr><td colSpan={6} className="p-6 text-center text-slate-500">Loading…</td></tr>
+              <tr><td colSpan={6} className="p-8 text-center text-ink-muted">Loading…</td></tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="p-10 text-center text-slate-500">
-                  <FileText className="mx-auto h-8 w-8 text-slate-300" />
+                <td colSpan={6} className="p-12 text-center text-ink-muted">
+                  <FileText className="mx-auto h-10 w-10 text-ink-faint" />
                   <p className="mt-2">No quotations yet</p>
                 </td>
               </tr>
             ) : (
               filtered.map((qt) => (
-                <tr key={qt.id} className="hover:bg-slate-50">
-                  <td className="px-3 py-2 font-mono text-xs">
-                    <Link href={`/quotation/${qt.id}`} className="text-brand-accent hover:underline">
+                <tr key={qt.id} className="hover:bg-canvas-subtle transition-colors">
+                  <td className="px-4 py-3 font-mono text-xs">
+                    <Link href={`/quotation/${qt.id}`} className="text-dc-blue hover:text-dc-blue transition-colors">
                       {qt.quote_number}
                     </Link>
                   </td>
-                  <td className="px-3 py-2">{qt.customer_name}</td>
+                  <td className="px-4 py-3 text-ink">{qt.customer_name}</td>
                   <td className="px-3 py-2">
-                    <span className={clsx('inline-block px-2 py-0.5 rounded text-xs', STATUS_COLORS[qt.status] ?? 'bg-slate-100')}>
+                    <span className={clsx('pill', `pill-${qt.status}`)}>
                       {qt.status}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums">
+                  <td className="px-4 py-3 text-right tabular-nums font-mono text-ink">
                     ₹{Number(qt.grand_total).toLocaleString('en-IN')}
                   </td>
-                  <td className="px-3 py-2 text-xs text-slate-500">
+                  <td className="px-4 py-3 text-xs text-ink-muted">
                     {new Date(qt.created_at).toLocaleDateString('en-IN', {
                       day: '2-digit', month: 'short', year: 'numeric'
                     })}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
                       <button
                         onClick={() => withQuote(qt.id, 'download')}
                         disabled={busyId === qt.id}
                         title="Download PDF"
-                        className="p-1.5 rounded text-slate-500 hover:text-brand-accent hover:bg-blue-50 disabled:opacity-40"
+                        className="p-1.5 rounded-md text-ink-muted hover:text-dc-blue hover:bg-canvas-subtle transition-all disabled:opacity-40"
                       >
                         <Download className="h-3.5 w-3.5" />
                       </button>
@@ -252,7 +252,7 @@ export default function HistoryPage() {
                         onClick={() => withQuote(qt.id, 'print')}
                         disabled={busyId === qt.id}
                         title="Print"
-                        className="p-1.5 rounded text-slate-500 hover:text-brand-accent hover:bg-blue-50 disabled:opacity-40"
+                        className="p-1.5 rounded-md text-ink-muted hover:text-dc-blue hover:bg-canvas-subtle transition-all disabled:opacity-40"
                       >
                         <Printer className="h-3.5 w-3.5" />
                       </button>
@@ -260,7 +260,7 @@ export default function HistoryPage() {
                         onClick={() => duplicateQuote(qt.id)}
                         disabled={busyId === qt.id}
                         title="Duplicate quotation"
-                        className="p-1.5 rounded text-slate-500 hover:text-brand-accent hover:bg-blue-50 disabled:opacity-40"
+                        className="p-1.5 rounded-md text-ink-muted hover:text-dc-blue hover:bg-canvas-subtle transition-all disabled:opacity-40"
                       >
                         <Copy className="h-3.5 w-3.5" />
                       </button>
@@ -269,7 +269,7 @@ export default function HistoryPage() {
                           onClick={() => deleteQuote(qt.id, qt.quote_number)}
                           disabled={busyId === qt.id}
                           title="Delete quotation"
-                          className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-40"
+                          className="p-1.5 rounded-md text-ink-faint hover:text-status-danger hover:bg-status-danger-bg transition-all disabled:opacity-40"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

@@ -94,27 +94,27 @@ export default function SettingsPage() {
     setS((prev) => ({ ...prev, [key]: prev[key].filter((_, idx) => idx !== i) }));
 
   if (loading) {
-    return <div className="p-8 text-slate-500">Loading…</div>;
+    return <div className="p-8 text-ink-muted">Loading…</div>;
   }
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-6 pb-24">
+    <div className="p-6 md:p-10 max-w-4xl mx-auto space-y-7 pb-24 animate-fade-in">
       <header>
-        <h1 className="text-2xl font-bold">Shop Settings</h1>
-        <p className="text-sm text-slate-600 mt-1">
+        <h1 className="text-4xl font-extrabold tracking-[-0.03em] text-ink">Shop Settings</h1>
+        <p className="text-sm text-ink-muted mt-1">
           These values appear on every PDF quotation. Changes take effect immediately for new PDFs.
         </p>
       </header>
 
       {error && (
-        <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-900 flex items-start gap-2">
+        <div className="card border-status-danger-border bg-status-danger-bg p-3 text-sm text-status-danger flex items-start gap-2">
           <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
           <span className="flex-1 whitespace-pre-wrap">{error}</span>
         </div>
       )}
       {success && (
-        <div className="rounded border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4" /> {success}
+        <div className="card border-status-success-border bg-status-success-bg p-3 text-sm text-status-success flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 text-status-success" /> {success}
         </div>
       )}
 
@@ -155,15 +155,15 @@ export default function SettingsPage() {
         <div className="md:col-span-2 space-y-2">
           {s.terms.map((t, i) => (
             <div key={i} className="flex gap-2">
-              <span className="text-xs text-slate-400 w-5 pt-2 text-right">{i + 1}.</span>
+              <span className="text-xs text-ink-faint w-5 pt-2 text-right font-mono">{i + 1}.</span>
               <input value={t} onChange={(e) => updateArrayItem('terms', i, e.target.value)}
-                className="flex-1 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+                className="input flex-1 h-9" />
               <button onClick={() => removeArrayItem('terms', i)}
-                className="text-slate-400 hover:text-red-600 p-1"><X className="h-4 w-4" /></button>
+                className="text-ink-faint hover:text-status-danger p-1 transition-colors"><X className="h-4 w-4" /></button>
             </div>
           ))}
           <button onClick={() => addArrayItem('terms')}
-            className="text-xs text-brand-accent hover:underline flex items-center gap-1">
+            className="text-xs text-dc-blue hover:text-dc-blue transition-colors flex items-center gap-1">
             <Plus className="h-3 w-3" /> Add term
           </button>
         </div>
@@ -171,17 +171,17 @@ export default function SettingsPage() {
 
       <Section title="Brand Footer Strip">
         <div className="md:col-span-2 space-y-2">
-          <p className="text-xs text-slate-500">These appear in the dark band at the very bottom of the PDF.</p>
+          <p className="text-xs text-ink-faint">These appear in the dark band at the very bottom of the PDF.</p>
           {s.brand_footer.map((b, i) => (
             <div key={i} className="flex gap-2">
               <input value={b} onChange={(e) => updateArrayItem('brand_footer', i, e.target.value.toUpperCase())}
-                className="flex-1 rounded border border-slate-300 px-2 py-1.5 text-sm font-mono" />
+                className="input flex-1 h-9 font-mono" />
               <button onClick={() => removeArrayItem('brand_footer', i)}
-                className="text-slate-400 hover:text-red-600 p-1"><X className="h-4 w-4" /></button>
+                className="text-ink-faint hover:text-status-danger p-1 transition-colors"><X className="h-4 w-4" /></button>
             </div>
           ))}
           <button onClick={() => addArrayItem('brand_footer')}
-            className="text-xs text-brand-accent hover:underline flex items-center gap-1">
+            className="text-xs text-dc-blue hover:text-dc-blue transition-colors flex items-center gap-1">
             <Plus className="h-3 w-3" /> Add brand
           </button>
         </div>
@@ -189,7 +189,7 @@ export default function SettingsPage() {
 
       <div className="fixed bottom-4 right-4 z-30">
         <button onClick={save} disabled={saving}
-          className="rounded-lg bg-brand-accent px-5 py-3 text-sm font-medium text-white shadow-lg hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2">
+          className="btn-brand h-12 px-5 text-base shadow-2xl flex items-center gap-2">
           <Save className="h-4 w-4" />
           {saving ? 'Saving…' : 'Save Settings'}
         </button>
@@ -200,8 +200,8 @@ export default function SettingsPage() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5">
-      <h2 className="text-sm font-semibold uppercase text-slate-500 mb-3">{title}</h2>
+    <section className="card p-5 md:p-6">
+      <h2 className="section-heading mb-4">{title}</h2>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{children}</div>
     </section>
   );
@@ -214,9 +214,9 @@ function Field({
 }) {
   return (
     <div>
-      <label className="text-xs font-medium text-slate-700">{label}</label>
+      <label className="label">{label}</label>
       <input type={type} value={value} onChange={(e) => onChange(e.target.value)}
-        className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 text-sm" />
+        className="input mt-1.5 w-full h-9" />
     </div>
   );
 }
