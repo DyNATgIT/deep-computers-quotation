@@ -208,7 +208,7 @@ export default function QuotationBuilder({ loadId }: Props) {
     totals: { subtotal: totals.subtotal, cgst: totals.cgst, sgst: totals.sgst, grand: totals.grand },
   });
 
-  const onDownload = () => {
+  const onDownload = async () => {
     if (!header.customer_name.trim()) {
       setError('Customer name is required for PDF generation');
       return;
@@ -218,10 +218,10 @@ export default function QuotationBuilder({ loadId }: Props) {
       return;
     }
     setError(null);
-    downloadQuotationPDF(buildPdfData(), undefined, shop);
+    await downloadQuotationPDF(buildPdfData(), undefined, shop);
   };
 
-  const onPrint = () => {
+  const onPrint = async () => {
     if (!header.customer_name.trim()) {
       setError('Customer name is required for PDF generation');
       return;
@@ -231,11 +231,11 @@ export default function QuotationBuilder({ loadId }: Props) {
       return;
     }
     setError(null);
-    printQuotationPDF(buildPdfData(), shop);
+    await printQuotationPDF(buildPdfData(), shop);
   };
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const onPreview = () => {
+  const onPreview = async () => {
     if (!header.customer_name.trim()) {
       setError('Customer name is required for PDF preview');
       return;
@@ -247,7 +247,7 @@ export default function QuotationBuilder({ loadId }: Props) {
     setError(null);
     // Revoke previous URL if any
     if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setPreviewUrl(previewBlobUrl(buildPdfData(), shop));
+    setPreviewUrl(await previewBlobUrl(buildPdfData(), shop));
   };
 
   useEffect(() => {
@@ -456,7 +456,7 @@ export default function QuotationBuilder({ loadId }: Props) {
   };
 
   // ----- WhatsApp share -----
-  const onShareWhatsApp = () => {
+  const onShareWhatsApp = async () => {
     if (!header.customer_name.trim()) {
       setError('Customer name is required to share via WhatsApp.');
       return;
@@ -468,7 +468,7 @@ export default function QuotationBuilder({ loadId }: Props) {
     }
     setError(null);
     // 1. Trigger PDF download first so user can attach it in WhatsApp
-    downloadQuotationPDF(buildPdfData(), undefined, shop);
+    await downloadQuotationPDF(buildPdfData(), undefined, shop);
     // 2. Open WhatsApp with a pre-filled message after a small delay
     setTimeout(() => {
       openWhatsApp({

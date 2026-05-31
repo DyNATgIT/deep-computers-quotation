@@ -158,8 +158,8 @@ export default function HistoryPage() {
         items,
         totals,
       };
-      if (action === 'download') downloadQuotationPDF(pdfData, undefined, shop);
-      else printQuotationPDF(pdfData, shop);
+      if (action === 'download') await downloadQuotationPDF(pdfData, undefined, shop);
+      else await printQuotationPDF(pdfData, shop);
     } catch (e: any) {
       setError(e.message);
     } finally {
