@@ -1,9 +1,6 @@
 /**
  * Load shop settings from Supabase. Falls back to defaults in shop-config.ts
- * if the DB row doesn't exist (e.g. fresh install before schema_day5).
- *
- * Browser-side: pass an authenticated supabase client; we'll fetch with anon RLS.
- * Server-side: import directly from supabase-server.
+ * if the DB row doesn't exist.
  */
 import { SHOP as DEFAULT_SHOP } from './shop-config';
 
@@ -35,15 +32,18 @@ function rowToShop(row: any): ShopSettings {
     terms: row.terms?.length ? row.terms : DEFAULT_SHOP.terms,
     default_cgst_pct: row.default_cgst_pct != null ? Number(row.default_cgst_pct) : 9,
     default_sgst_pct: row.default_sgst_pct != null ? Number(row.default_sgst_pct) : 9,
+    // UPI fields (added in schema_upi.sql migration)
+    upi_id: row.upi_id ?? DEFAULT_SHOP.upi_id ?? '',
+    upi_payee_name: row.upi_payee_name ?? row.shop_name ?? DEFAULT_SHOP.upi_payee_name ?? '',
+    upi_show_on_pdf: row.upi_show_on_pdf ?? true,
+    upi_show_amount_qr: row.upi_show_amount_qr ?? true,
   };
 }
 
-/**
- * Load shop settings using any supabase-like client (browser or server).
- * Returns DEFAULT_SHOP on any failure (so PDF generation never breaks).
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function loadShopSettings(supabase: any): Promise<ShopSettings> {
+export async function loadShopSettings(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+): Promise<ShopSettings> {
   try {
     const { data, error } = await supabase
       .from('shop_settings')

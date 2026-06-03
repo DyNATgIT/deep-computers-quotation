@@ -1,40 +1,28 @@
 /**
- * Modern & Clean PDF generator.
- *
- * Aesthetic: refined typography, generous white space, subtle red→blue gradient
- * strip at top, clean hairline borders. Prints beautifully on any printer.
+ * Modern & Clean PDF generator with UPI QR payment.
  *
  * Layout:
  *   ┌─ Thin gradient strip ─────────────────────────────┐
  *   │  [LOGO]  DEEP COMPUTERS         address · GSTIN   │
- *   │          tagline                                  │
  *   ├───────────────────────────────────────────────────┤
  *   │              QUOTATION                            │
- *   │            #DC-2026-0042 · 30 May 2026            │
+ *   │  BILLED TO …                       Date           │
  *   │                                                   │
- *   │  BILLED TO                                        │
- *   │  Customer name                                    │
- *   │  address, phone, gst                              │
- *   │                                                   │
- *   │  Items table (clean, hairline borders only)       │
+ *   │  Items table                                      │
  *   │                                                   │
  *   │                          Subtotal   xx,xxx        │
- *   │                          CGST       xx,xxx        │
- *   │                          SGST       xx,xxx        │
- *   │                          ──────────────           │
+ *   │                          CGST/SGST  xx,xxx        │
  *   │                          GRAND TOTAL  xx,xxx      │
  *   │                                                   │
- *   │  AMOUNT IN WORDS                                  │
- *   │  Rupees ... Only                                  │
+ *   │  Amount in words                                  │
  *   │                                                   │
- *   │  TERMS                       for DEEP COMPUTERS   │
- *   │  1. ...                      ─────────────        │
- *   │  2. ...                      Authorised Signatory │
- *   │  3. ...                                           │
- *   │                                                   │
- *   │  ─────────────────────────────────────────────────│
+ *   │  ┌── Terms ──┐ ┌─ Scan to Pay ─┐ ┌── Signature ─┐│
+ *   │  │  1. …     │ │ ▣ ▣ ▣  ▣ ▣ ▣ │ │  for SHOP    ││
+ *   │  │  2. …     │ │ ₹45,000      │ │  ──────────  ││
+ *   │  │  3. …     │ │ UPI: xxx@ybl │ │  Signatory   ││
+ *   │  └───────────┘ └──────────────┘ └──────────────┘│
  *   │  Bank · A/c · IFSC                                │
- *   │  INTEL · AMD · NVIDIA · SAMSUNG · HP · ...        │
+ *   │  INTEL · AMD · NVIDIA · …                         │
  *   └───────────────────────────────────────────────────┘
  */
 
@@ -43,6 +31,7 @@ import autoTable from 'jspdf-autotable';
 import { SHOP as DEFAULT_SHOP } from './shop-config';
 import type { ShopSettings } from './load-shop';
 import { numberToWordsIN } from '@/lib/number-to-words-in';
+import { generateUpiQrDataUrl } from './upi-qr';
 
 interface PdfRow {
   slot: string;
@@ -80,14 +69,13 @@ interface PdfData {
 let _SHOP: ShopSettings = DEFAULT_SHOP as ShopSettings;
 
 // ---------- Colour palette ----------
-const BRAND       = [15, 23, 42]    as [number, number, number]; // slate-900 — primary ink
+const BRAND       = [15, 23, 42]    as [number, number, number];
 const ACCENT_BLUE = [30, 136, 229]  as [number, number, number];
 const ACCENT_RED  = [229, 57, 53]   as [number, number, number];
 const PURPLE      = [126, 87, 194]  as [number, number, number];
-const MUTED       = [100, 116, 139] as [number, number, number]; // slate-500
-const FAINT       = [180, 188, 200] as [number, number, number]; // labels
-const BORDER      = [226, 232, 240] as [number, number, number]; // slate-200
-const HAIRLINE    = [240, 243, 247] as [number, number, number]; // very light
+const MUTED       = [100, 116, 139] as [number, number, number];
+const BORDER      = [226, 232, 240] as [number, number, number];
+const HAIRLINE    = [240, 243, 247] as [number, number, number];
 
 const MARGIN_L = 12;
 const MARGIN_R = 12;
@@ -104,7 +92,6 @@ function fmtDate(iso?: string): string {
   return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-/** Draw a smooth horizontal gradient strip (red → purple → blue). */
 function drawGradientStrip(
   doc: jsPDF, x: number, y: number, w: number, h: number, strips = 80,
 ) {
@@ -131,28 +118,23 @@ function drawGradientStrip(
 //  HEADER BAND
 // ============================================================
 async function drawHeader(doc: jsPDF, logoDataUrl: string | null) {
-  // Thin gradient accent strip at very top
   drawGradientStrip(doc, MARGIN_L, 8, CONTENT_W, 1.2);
 
-  // Logo on left
   if (logoDataUrl) {
     try {
       doc.addImage(logoDataUrl, 'JPEG', MARGIN_L, 12, 22, 22);
     } catch {
-      // Fallback if image fails
       drawLogoMonogram(doc, MARGIN_L, 12, 22);
     }
   } else {
     drawLogoMonogram(doc, MARGIN_L, 12, 22);
   }
 
-  // Shop name + tagline
   doc.setFont('helvetica', 'bold').setFontSize(22).setTextColor(...BRAND);
   doc.text(_SHOP.name, MARGIN_L + 26, 20);
   doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...MUTED);
   doc.text(_SHOP.tagline, MARGIN_L + 26, 25);
 
-  // Right side: contact details
   const right = PAGE_W - MARGIN_R;
   doc.setFontSize(8).setTextColor(...MUTED);
   doc.text(_SHOP.address.join(' '), right, 14, { align: 'right' });
@@ -162,14 +144,11 @@ async function drawHeader(doc: jsPDF, logoDataUrl: string | null) {
   doc.setFont('helvetica', 'bold');
   doc.text(`GSTIN: ${_SHOP.gstin}`, right, 26, { align: 'right' });
 
-  // Hairline divider below header
   doc.setDrawColor(...BORDER).setLineWidth(0.2);
   doc.line(MARGIN_L, 44, PAGE_W - MARGIN_R, 44);
 }
 
-/** Small gradient-square fallback if image fails to load */
 function drawLogoMonogram(doc: jsPDF, x: number, y: number, size: number) {
-  // Red→blue square
   for (let i = 0; i < 20; i++) {
     const t = i / 19;
     const r = Math.round(ACCENT_RED[0] + (ACCENT_BLUE[0] - ACCENT_RED[0]) * t);
@@ -186,7 +165,6 @@ function drawLogoMonogram(doc: jsPDF, x: number, y: number, size: number) {
 //  QUOTATION TITLE + CUSTOMER BLOCK
 // ============================================================
 function drawTitleAndCustomer(doc: jsPDF, h: PdfHeader): number {
-  // QUOTATION centered title
   doc.setFont('helvetica', 'bold').setFontSize(13).setTextColor(...BRAND);
   doc.text('QUOTATION', PAGE_W / 2, 51, { align: 'center' });
   doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...MUTED);
@@ -195,7 +173,6 @@ function drawTitleAndCustomer(doc: jsPDF, h: PdfHeader): number {
     PAGE_W / 2, 55, { align: 'center' },
   );
 
-  // BILLED TO block (left side)
   const custY = 62;
   doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor(...MUTED);
   doc.text('BILLED TO', MARGIN_L, custY);
@@ -213,7 +190,6 @@ function drawTitleAndCustomer(doc: jsPDF, h: PdfHeader): number {
   if (h.customer_phone) { doc.text(`Phone: ${h.customer_phone}`, MARGIN_L, y); y += 4; }
   if (h.customer_gst)   { doc.text(`GSTIN: ${h.customer_gst}`,  MARGIN_L, y); y += 4; }
 
-  // VALID UNTIL on right side (if present)
   if (h.valid_until) {
     doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor(...MUTED);
     doc.text('VALID UNTIL', PAGE_W - MARGIN_R, custY, { align: 'right' });
@@ -221,7 +197,6 @@ function drawTitleAndCustomer(doc: jsPDF, h: PdfHeader): number {
     doc.text(fmtDate(h.valid_until), PAGE_W - MARGIN_R, custY + 5, { align: 'right' });
   }
 
-  // GST mode note (small, italic)
   if (h.gst_mode === 'inclusive') {
     doc.setFont('helvetica', 'italic').setFontSize(6.5).setTextColor(...MUTED);
     doc.text('Prices below are inclusive of GST', MARGIN_L, Math.max(y, custY + 22));
@@ -253,11 +228,7 @@ function drawItemsTable(doc: jsPDF, items: PdfRow[], startY: number): number {
     body,
     theme: 'plain',
     margin: { left: MARGIN_L, right: MARGIN_R },
-    styles: {
-      fontSize: 9,
-      cellPadding: 2.2,
-      textColor: BRAND,
-    },
+    styles: { fontSize: 9, cellPadding: 2.2, textColor: BRAND },
     headStyles: {
       fillColor: [245, 247, 251],
       textColor: MUTED,
@@ -266,10 +237,7 @@ function drawItemsTable(doc: jsPDF, items: PdfRow[], startY: number): number {
       cellPadding: 2.5,
       halign: 'left',
     },
-    bodyStyles: {
-      lineWidth: { bottom: 0.15 },
-      lineColor: HAIRLINE,
-    },
+    bodyStyles: { lineWidth: { bottom: 0.15 }, lineColor: HAIRLINE },
     columnStyles: {
       0: { cellWidth: 8,  halign: 'center', textColor: MUTED, fontSize: 8 },
       1: { cellWidth: 24, fontStyle: 'bold' },
@@ -318,15 +286,12 @@ function drawTotals(doc: jsPDF, data: PdfData, startY: number): number {
     drawTotalRow(`SGST (${header.sgst_pct}%)`, fmtINR(totals.sgst));
   }
 
-  // Thin divider above grand total
   doc.setDrawColor(...BORDER).setLineWidth(0.4);
   doc.line(totalsX, y - 2, PAGE_W - MARGIN_R, y - 2);
   y += 1;
 
-  // GRAND TOTAL — bigger, blue
   drawTotalRow('GRAND TOTAL', 'Rs. ' + fmtINR(totals.grand), true, true);
 
-  // Amount in words (left side)
   y += 4;
   doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor(...MUTED);
   doc.text('AMOUNT IN WORDS', MARGIN_L, y);
@@ -341,32 +306,99 @@ function drawTotals(doc: jsPDF, data: PdfData, startY: number): number {
 }
 
 // ============================================================
-//  TERMS + SIGNATURE
+//  BOTTOM TRIO: Terms (left) — UPI QRs (center) — Signature (right)
 // ============================================================
-function drawTermsAndSignature(doc: jsPDF, startY: number) {
-  const y = Math.max(startY, 200);
+function drawBottomTrio(
+  doc: jsPDF,
+  startY: number,
+  upiAmountQr: string | null,
+  upiStaticQr: string | null,
+) {
+  const y = Math.max(startY, 192);
 
-  // T&C on left
+  // Decide column widths based on whether QRs exist
+  const hasQr = !!(upiAmountQr || upiStaticQr);
+  const termsW = hasQr ? CONTENT_W * 0.40 : CONTENT_W * 0.62;
+  const qrW    = hasQr ? CONTENT_W * 0.30 : 0;
+  const sigW   = CONTENT_W - termsW - qrW - (hasQr ? 4 : 0);
+
+  // ===== LEFT: Terms & Conditions =====
   doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...BRAND);
   doc.text('TERMS & CONDITIONS', MARGIN_L, y);
 
-  doc.setFont('helvetica', 'normal').setFontSize(7.2).setTextColor(60, 60, 60);
+  doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor(60, 60, 60);
   let ty = y + 4;
   _SHOP.terms.forEach((t, i) => {
-    const lines = doc.splitTextToSize(`${i + 1}.  ${t}`, CONTENT_W * 0.6);
+    const lines = doc.splitTextToSize(`${i + 1}.  ${t}`, termsW - 4);
     doc.text(lines, MARGIN_L, ty);
-    ty += lines.length * 3.3;
+    ty += lines.length * 3.2;
   });
 
-  // Signature block on right
-  const sigX = PAGE_W - MARGIN_R - 55;
-  const sigY = y + 8;
+  // ===== CENTER: UPI QR Codes =====
+  if (hasQr) {
+    const qrX = MARGIN_L + termsW + 2;
+    const qrTop = y;
+
+    // Section label
+    doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...ACCENT_BLUE);
+    doc.text('SCAN TO PAY', qrX + qrW / 2, qrTop, { align: 'center' });
+
+    // Two QRs side-by-side, OR one centered
+    const bothQrs = !!(upiAmountQr && upiStaticQr);
+    const singleSize = 28; // mm
+    const dualSize = 22;   // mm
+    const sz = bothQrs ? dualSize : singleSize;
+
+    if (bothQrs) {
+      // Left: Amount QR (preferred)
+      const ax = qrX + qrW / 2 - sz - 1;
+      doc.addImage(upiAmountQr!, 'PNG', ax, qrTop + 3, sz, sz);
+      doc.setFont('helvetica', 'bold').setFontSize(6.5).setTextColor(...ACCENT_BLUE);
+      doc.text('PAY EXACT AMOUNT', ax + sz / 2, qrTop + 3 + sz + 2.5, { align: 'center' });
+
+      // Right: Static QR
+      const bx = qrX + qrW / 2 + 1;
+      doc.addImage(upiStaticQr!, 'PNG', bx, qrTop + 3, sz, sz);
+      doc.setFont('helvetica', 'bold').setFontSize(6.5).setTextColor(...MUTED);
+      doc.text('PAY ANY AMOUNT', bx + sz / 2, qrTop + 3 + sz + 2.5, { align: 'center' });
+    } else {
+      // Single QR centered
+      const qr = (upiAmountQr ?? upiStaticQr)!;
+      const xx = qrX + qrW / 2 - sz / 2;
+      doc.addImage(qr, 'PNG', xx, qrTop + 3, sz, sz);
+    }
+
+    // UPI ID below
+    const upiYBottom = qrTop + 3 + (bothQrs ? dualSize + 6 : singleSize + 3);
+    if (_SHOP.upi_id) {
+      doc.setFont('helvetica', 'normal').setFontSize(6.5).setTextColor(...MUTED);
+      doc.text('UPI', qrX + qrW / 2, upiYBottom, { align: 'center' });
+      doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...BRAND);
+      doc.text(_SHOP.upi_id, qrX + qrW / 2, upiYBottom + 3.5, { align: 'center' });
+
+      // Tiny apps badge
+      doc.setFont('helvetica', 'normal').setFontSize(5.5).setTextColor(...MUTED);
+      doc.text('PhonePe · GPay · Paytm · BHIM · Amazon Pay', qrX + qrW / 2, upiYBottom + 7, { align: 'center' });
+    }
+  }
+
+  // ===== RIGHT: Signature =====
+  const sigX = MARGIN_L + termsW + (hasQr ? qrW + 4 : 0);
+
+  // GST No box
+  doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor(...MUTED);
+  doc.text('GST No.', sigX, y);
+  doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...BRAND);
+  doc.text(_SHOP.gstin, sigX, y + 4);
+
+  // Signature line at bottom of column
+  const sigBottomY = y + 28;
   doc.setFont('helvetica', 'italic').setFontSize(8).setTextColor(...MUTED);
-  doc.text(_SHOP.authorised_for, sigX + 27.5, sigY, { align: 'center' });
+  doc.text(_SHOP.authorised_for, sigX + sigW / 2, sigBottomY, { align: 'center' });
   doc.setDrawColor(180, 180, 180).setLineWidth(0.3);
-  doc.line(sigX, sigY + 18, sigX + 55, sigY + 18);
+  doc.line(sigX + 2, sigBottomY + 14, sigX + sigW - 2, sigBottomY + 14);
   doc.setFont('helvetica', 'bold').setFontSize(8.5).setTextColor(...BRAND);
-  doc.text('Authorised Signatory', sigX + 27.5, sigY + 22, { align: 'center' });
+  doc.text('Authorised Signatory', sigX + sigW / 2, sigBottomY + 18, { align: 'center' });
 }
 
 // ============================================================
@@ -375,7 +407,6 @@ function drawTermsAndSignature(doc: jsPDF, startY: number) {
 function drawFooter(doc: jsPDF) {
   const pageH = doc.internal.pageSize.getHeight();
 
-  // Bank info
   if (_SHOP.bank.name) {
     doc.setFont('helvetica', 'normal').setFontSize(6.5).setTextColor(...MUTED);
     const bankLine = [
@@ -387,11 +418,9 @@ function drawFooter(doc: jsPDF) {
     doc.text(bankLine, PAGE_W / 2, pageH - 14, { align: 'center' });
   }
 
-  // Hairline above brand strip
   doc.setDrawColor(...BORDER).setLineWidth(0.2);
   doc.line(MARGIN_L, pageH - 10, PAGE_W - MARGIN_R, pageH - 10);
 
-  // Brand strip (tiny, gray)
   doc.setFont('helvetica', 'normal').setFontSize(6).setTextColor(150, 150, 150);
   doc.text(_SHOP.brand_footer.join('   ·   '), PAGE_W / 2, pageH - 6, { align: 'center' });
 }
@@ -422,7 +451,6 @@ async function fetchLogoAsBase64(): Promise<string | null> {
 export interface BuildOptions {
   asBlobUrl?: boolean;
   shop?: ShopSettings;
-  /** Pre-fetched logo data URL (avoids async fetch in browser) */
   logoDataUrl?: string | null;
 }
 
@@ -433,16 +461,39 @@ export async function buildQuotationPDF(
   _SHOP = opts.shop ?? (DEFAULT_SHOP as ShopSettings);
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
 
-  // Load logo (browser only)
+  // Load logo
   const logo = opts.logoDataUrl !== undefined
     ? opts.logoDataUrl
     : await fetchLogoAsBase64();
+
+  // Build UPI QRs (parallel)
+  const showQr = _SHOP.upi_show_on_pdf !== false && !!_SHOP.upi_id;
+  const showAmountQr = showQr && _SHOP.upi_show_amount_qr !== false && data.totals.grand > 0;
+  const note = data.header.quote_number ? `Quote ${data.header.quote_number}` : undefined;
+
+  const [upiAmountQr, upiStaticQr] = await Promise.all([
+    showAmountQr
+      ? generateUpiQrDataUrl({
+          upiId: _SHOP.upi_id,
+          payeeName: _SHOP.upi_payee_name || _SHOP.name,
+          amount: data.totals.grand,
+          note,
+        }, 300)
+      : Promise.resolve(null),
+    showQr
+      ? generateUpiQrDataUrl({
+          upiId: _SHOP.upi_id,
+          payeeName: _SHOP.upi_payee_name || _SHOP.name,
+          // no amount = open amount QR
+        }, 300)
+      : Promise.resolve(null),
+  ]);
 
   await drawHeader(doc, logo);
   const afterTitle = drawTitleAndCustomer(doc, data.header);
   const afterTable = drawItemsTable(doc, data.items, afterTitle + 4);
   const afterTotals = drawTotals(doc, data, afterTable + 2);
-  drawTermsAndSignature(doc, afterTotals + 4);
+  drawBottomTrio(doc, afterTotals + 4, upiAmountQr, upiStaticQr);
   drawFooter(doc);
 
   return doc;

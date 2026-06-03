@@ -19,9 +19,9 @@ export interface QuotationRow {
   amount: number;                        // qty * unit_price (auto OR manually set)
   locked: boolean;
   ai_reason?: string | null;
-  is_external: boolean;                  // true = not tied to inventory (free-text item)
+  is_external: boolean;                  // true = ordered from another seller, not in our inventory
   supplier_name?: string;
-  supplier_cost?: number;
+  supplier_cost?: number;                // our cost (private, never shown on PDF)
 }
 
 export interface QuotationHeader {
@@ -39,7 +39,8 @@ export interface QuotationHeader {
   cgst_pct: number;
   sgst_pct: number;
   discount: number;
-  gst_mode: GstMode;
+  gst_mode: GstMode;                     // 'exclusive' = add GST on top; 'inclusive' = prices already contain GST
+  quote_date?: string;                   // YYYY-MM-DD; editable for drafts/sent, frozen on Convert to Sale
 }
 
 export interface QuotationFull {

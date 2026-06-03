@@ -14,7 +14,7 @@ import { CUSTOMER_PROFILES, PROFILE_LABELS, type CustomerProfile } from '@/types
 import type { QuotationHeader, QuotationRow, GstMode } from '@/types/quotation';
 import ItemFieldEditable, { type StockOption } from './ItemFieldEditable';
 import CustomerAutocomplete from './CustomerAutocomplete';
-import { buildWhatsAppMessage, openWhatsApp } from '@/lib/whatsapp';
+import { openWhatsApp } from '@/lib/whatsapp';
 import { numberToWordsIN } from '@/lib/number-to-words-in';
 import { downloadQuotationPDF, printQuotationPDF, previewBlobUrl } from '@/lib/pdf/quotation-pdf';
 import { loadShopSettings, type ShopSettings } from '@/lib/pdf/load-shop';
@@ -44,6 +44,13 @@ function emptyRow(slot: Slot, position: number): QuotationRow {
 
 const DEFAULT_ROWS: QuotationRow[] = DEFAULT_SLOTS.map((s, i) => emptyRow(s, i));
 
+// Local date in YYYY-MM-DD (no timezone surprises)
+function todayISO(): string {
+  const d = new Date();
+  const tz = d.getTimezoneOffset() * 60_000;
+  return new Date(d.getTime() - tz).toISOString().slice(0, 10);
+}
+
 const DEFAULT_HEADER: QuotationHeader = {
   customer_name: '',
   customer_address: '',
@@ -56,6 +63,7 @@ const DEFAULT_HEADER: QuotationHeader = {
   sgst_pct: 9,
   discount: 0,
   gst_mode: 'exclusive',
+  quote_date: undefined,  // set to todayISO() in initial state
 };
 
 interface Props {
@@ -67,7 +75,7 @@ export default function QuotationBuilder({ loadId }: Props) {
   const router = useRouter();
 
   // ----- state -----
-  const [header, setHeader] = useState<QuotationHeader>(DEFAULT_HEADER);
+  const [header, setHeader] = useState<QuotationHeader>({ ...DEFAULT_HEADER, quote_date: todayISO() });
   const [rows, setRows] = useState<QuotationRow[]>(DEFAULT_ROWS);
   const [inventory, setInventory] = useState<StockOption[]>([]);
   const [profile, setProfile] = useState<CustomerProfile>('OFFICE');
@@ -80,7 +88,6 @@ export default function QuotationBuilder({ loadId }: Props) {
   const [savedId, setSavedId] = useState<string | undefined>(loadId);
   const [aiMeta, setAiMeta] = useState<{ model: string; ms: number } | null>(null);
   const [shop, setShop] = useState<ShopSettings | undefined>(undefined);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   // ----- load inventory once -----
   useEffect(() => {
@@ -106,6 +113,7 @@ export default function QuotationBuilder({ loadId }: Props) {
         const res = await fetch(`/api/quotations/${loadId}`);
         const ct = res.headers.get('content-type') || '';
         const text = await res.text();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const json: any = (text && ct.includes('json')) ? (() => { try { return JSON.parse(text); } catch { return null; } })() : null;
         if (!res.ok || !json) {
           throw new Error(
@@ -115,7 +123,6 @@ export default function QuotationBuilder({ loadId }: Props) {
                 : `HTTP ${res.status}: ${text.slice(0, 300)}`)
           );
         }
-
         setHeader({
           id: json.header.id,
           quote_number: json.header.quote_number,
@@ -132,8 +139,10 @@ export default function QuotationBuilder({ loadId }: Props) {
           sgst_pct: Number(json.header.sgst_pct),
           discount: Number(json.header.discount),
           gst_mode: (json.header.gst_mode as GstMode) ?? 'exclusive',
+          quote_date: json.header.quote_date ?? (json.header.created_at ? String(json.header.created_at).slice(0, 10) : todayISO()),
         });
         setRows(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           json.items.map((i: any) => ({
             id: crypto.randomUUID(),
             db_id: i.id,
@@ -151,6 +160,7 @@ export default function QuotationBuilder({ loadId }: Props) {
             is_external: !!i.is_external,
           })),
         );
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } catch (e: any) {
         setError(`Could not load quotation: ${e.message}`);
       }
@@ -191,7 +201,8 @@ export default function QuotationBuilder({ loadId }: Props) {
       gst_mode: header.gst_mode,
       valid_until: header.valid_until ?? null,
       notes: header.notes,
-      created_at: undefined as string | undefined,
+      // PDF uses the user-picked quote_date if set, else today
+      created_at: header.quote_date ? header.quote_date + 'T00:00:00' : undefined,
     },
     items: rows
       .filter((r) => r.item_name.trim().length > 0)
@@ -245,7 +256,6 @@ export default function QuotationBuilder({ loadId }: Props) {
       return;
     }
     setError(null);
-    // Revoke previous URL if any
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(await previewBlobUrl(buildPdfData(), shop));
   };
@@ -304,8 +314,6 @@ export default function QuotationBuilder({ loadId }: Props) {
   const toggleLock = (id: string) =>
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, locked: !r.locked } : r)));
 
-
-
   const removeRow = (id: string) =>
     setRows((prev) => prev.filter((r) => r.id !== id).map((r, i) => ({ ...r, position: i })));
 
@@ -329,6 +337,7 @@ export default function QuotationBuilder({ loadId }: Props) {
         }),
       });
       const text = await res.text();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let json: any = null;
       if (text) { try { json = JSON.parse(text); } catch {} }
       if (!res.ok) {
@@ -350,7 +359,6 @@ export default function QuotationBuilder({ loadId }: Props) {
         const next = [...prev];
         for (const sg of suggested) {
           if (!sg.inventory_id || !sg.item_name) continue;
-          // Find the first unlocked row matching this slot
           const idx = next.findIndex((r) => r.slot === sg.slot && !r.locked);
           if (idx === -1) continue;
           next[idx] = {
@@ -374,6 +382,7 @@ export default function QuotationBuilder({ loadId }: Props) {
 
       setSuccess(`AI filled ${suggested.filter((s) => s.inventory_id).length} slots${json.suggestion.has_compromises ? ' (with compromises — review!)' : ''}.`);
       setTimeout(() => setSuccess(null), 5000);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (e: any) {
       setError(`AI failed: ${e.message}`);
     } finally {
@@ -390,7 +399,6 @@ export default function QuotationBuilder({ loadId }: Props) {
       if (!header.customer_name.trim()) {
         throw new Error('Customer name is required');
       }
-      // Strip empty rows (no item_name and no price)
       const cleaned = rows
         .filter((r) => r.item_name.trim().length > 0)
         .map((r, i) => ({
@@ -423,20 +431,20 @@ export default function QuotationBuilder({ loadId }: Props) {
       });
       const ct = res.headers.get('content-type') || '';
       const text = await res.text();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let json: any = null;
       if (text && ct.includes('json')) { try { json = JSON.parse(text); } catch {} }
 
       if (!res.ok || !json) {
-        // Server returned an error or non-JSON response
         const isHtml = text.trim().startsWith('<');
         let detail: string;
         if (json?.error) {
           detail = json.error + (json.detail ? ' — ' + JSON.stringify(json.detail) : '');
         } else if (isHtml) {
           detail = `Server returned HTML (status ${res.status}). This usually means:\n` +
-                   `  1. The dev-server crashed on this request — check the terminal running \`npm run dev\` for the real error.\n` +
-                   `  2. The Day 3 schema (\`supabase/schema_day3.sql\`) wasn't applied — missing tables/functions.\n` +
-                   `  3. SUPABASE_SERVICE_ROLE_KEY is wrong in .env.local.`;
+                     `1. The dev-server crashed on this request — check the terminal running \`npm run dev\` for the real error.\n` +
+                     `2. The Day 3 schema (\`supabase/schema_day3.sql\`) wasn't applied — missing tables/functions.\n` +
+                     `3. SUPABASE_SERVICE_ROLE_KEY is wrong in .env.local.`;
         } else {
           detail = `HTTP ${res.status}: ${text.slice(0, 300) || '(empty body)'}`;
         }
@@ -446,8 +454,8 @@ export default function QuotationBuilder({ loadId }: Props) {
       setSavedId(json.quotation.id);
       setHeader((h) => ({ ...h, quote_number: json.quotation.quote_number, status: json.quotation.status }));
       setSuccess(`Saved as ${json.quotation.quote_number} (${json.quotation.status})`);
-      // Update URL to include the new ID (so refresh = same quote)
       if (!loadId) router.replace(`/quotation/${json.quotation.id}`);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -467,9 +475,7 @@ export default function QuotationBuilder({ loadId }: Props) {
       return;
     }
     setError(null);
-    // 1. Trigger PDF download first so user can attach it in WhatsApp
     await downloadQuotationPDF(buildPdfData(), undefined, shop);
-    // 2. Open WhatsApp with a pre-filled message after a small delay
     setTimeout(() => {
       openWhatsApp({
         customer_name: header.customer_name,
@@ -497,8 +503,8 @@ export default function QuotationBuilder({ loadId }: Props) {
       const res = await fetch(`/api/quotations/${savedId}/duplicate`, { method: 'POST' });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
-      // Navigate to the new draft
       router.push(`/quotation/${json.id}`);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (e: any) {
       setError(`Duplicate failed: ${e.message}`);
     } finally {
@@ -521,6 +527,7 @@ export default function QuotationBuilder({ loadId }: Props) {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
       router.push('/quotation/history');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (e: any) {
       setError(`Delete failed: ${e.message}`);
       setDeleting(false);
@@ -529,7 +536,6 @@ export default function QuotationBuilder({ loadId }: Props) {
 
   // ----- Convert to Sale -----
   const [converting, setConverting] = useState(false);
-
   const convertToSale = async () => {
     if (!savedId) {
       setError('Save the quotation first before converting to sale.');
@@ -548,6 +554,7 @@ export default function QuotationBuilder({ loadId }: Props) {
         body: JSON.stringify({ notes: header.notes ?? null }),
       });
       const text = await res.text();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let json: any = null;
       if (text) { try { json = JSON.parse(text); } catch {} }
       if (!res.ok || !json?.ok) {
@@ -556,12 +563,20 @@ export default function QuotationBuilder({ loadId }: Props) {
       setHeader((h) => ({ ...h, status: 'accepted' }));
       const warn = json.warnings?.length ? ` Warnings: ${json.warnings.join(' | ')}` : '';
       setSuccess(`Converted to sale: ${json.decremented} items decremented, ${json.skipped} skipped.${warn}`);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (e: any) {
       setError(`Convert failed: ${e.message}`);
     } finally {
       setConverting(false);
     }
   };
+
+  // Friendly display date for the helper line
+  const displayPickedDate = header.quote_date
+    ? new Date(header.quote_date + 'T00:00').toLocaleDateString('en-IN', {
+        day: '2-digit', month: 'short', year: 'numeric',
+      })
+    : '';
 
   // ----- render -----
   return (
@@ -593,6 +608,37 @@ export default function QuotationBuilder({ loadId }: Props) {
               />
             </div>
           </div>
+
+          {/* === EDITABLE QUOTATION DATE === */}
+          <div>
+            <label className="label flex items-center justify-between">
+              <span>Quotation Date</span>
+              {header.status === 'accepted' && (
+                <span className="text-[10px] normal-case tracking-normal text-status-warning font-medium">
+                  🔒 Locked (sold)
+                </span>
+              )}
+            </label>
+            <input
+              type="date"
+              value={header.quote_date ?? todayISO()}
+              disabled={header.status === 'accepted'}
+              onChange={(e) => setHeader({ ...header, quote_date: e.target.value })}
+              max="2099-12-31"
+              className="input mt-1.5 w-full h-9"
+              title={
+                header.status === 'accepted'
+                  ? 'Date is locked after Convert to Sale (accounting safety)'
+                  : 'Pick any date — useful for back-dating or future-dating quotations'
+              }
+            />
+            {header.quote_date && header.quote_date !== todayISO() && header.status !== 'accepted' && (
+              <p className="text-[10px] text-ink-dim mt-1 italic">
+                Not today's date — will print as <strong>{displayPickedDate}</strong>
+              </p>
+            )}
+          </div>
+
           <Field label="Phone" value={header.customer_phone}
             onChange={(v) => setHeader({ ...header, customer_phone: v })} />
           <Field label="Address" value={header.customer_address}
@@ -606,7 +652,7 @@ export default function QuotationBuilder({ loadId }: Props) {
 
       {/* AI ASSISTANT */}
       <section className="card relative overflow-hidden p-5 md:p-6">
-        <h2 className="section-heading flex items-center gap-2 mb-3 flex items-center gap-2">
+        <h2 className="section-heading flex items-center gap-2 mb-3">
           <Sparkles className="h-4 w-4" /> AI Assistant
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
@@ -669,7 +715,6 @@ export default function QuotationBuilder({ loadId }: Props) {
             <button onClick={addRow} className="text-xs text-dc-blue hover:text-dc-blue transition-colors flex items-center gap-1">
               <Plus className="h-3 w-3" /> Add row
             </button>
-
           </div>
         </div>
 
@@ -736,7 +781,7 @@ export default function QuotationBuilder({ loadId }: Props) {
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex items-center justify-end gap-1">
-<button onClick={() => toggleLock(row.id!)}
+                        <button onClick={() => toggleLock(row.id!)}
                           title={row.locked ? 'Unlock (allow AI changes)' : 'Lock (protect from AI)'}
                           className={clsx('p-1.5 rounded-md transition-all', row.locked ? 'text-status-warning bg-status-warning-bg hover:bg-status-warning-bg' : 'text-ink-faint hover:text-ink-muted hover:bg-canvas-subtle')}>
                           {row.locked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
@@ -759,7 +804,7 @@ export default function QuotationBuilder({ loadId }: Props) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* GST Controls */}
           <div>
-            <h3 className="section-heading mb-3">Tax & Discount</h3>
+            <h3 className="section-heading mb-3">Tax &amp; Discount</h3>
 
             {/* GST mode toggle */}
             <div className="mb-3">
@@ -865,7 +910,7 @@ export default function QuotationBuilder({ loadId }: Props) {
           <button onClick={() => save('sent')} disabled={saving}
             className="btn-success h-9 flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4" />
-            Save & Mark Sent
+            Save &amp; Mark Sent
           </button>
           {savedId && header.status !== 'accepted' && (
             <button onClick={convertToSale} disabled={converting || saving}
@@ -900,7 +945,8 @@ export default function QuotationBuilder({ loadId }: Props) {
           )}
         </div>
       </div>
-    {previewUrl && (
+
+      {previewUrl && (
         <PreviewModal url={previewUrl} onClose={() => { URL.revokeObjectURL(previewUrl); setPreviewUrl(null); }} />
       )}
     </div>

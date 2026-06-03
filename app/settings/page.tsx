@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Save, AlertTriangle, CheckCircle2, Plus, X } from 'lucide-react';
+import NotificationToggle from '@/components/NotificationToggle';
 
 interface Settings {
   shop_name: string;
@@ -22,6 +23,11 @@ interface Settings {
   brand_footer: string[];
   default_cgst_pct: number;
   default_sgst_pct: number;
+  // UPI payment QR
+  upi_id: string;
+  upi_payee_name: string;
+  upi_show_on_pdf: boolean;
+  upi_show_amount_qr: boolean;
 }
 
 const EMPTY: Settings = {
@@ -30,6 +36,8 @@ const EMPTY: Settings = {
   bank_name: '', bank_branch: '', bank_account_no: '', bank_ifsc: '',
   authorised_for: '', terms: [], brand_footer: [],
   default_cgst_pct: 9, default_sgst_pct: 9,
+  upi_id: '', upi_payee_name: '',
+  upi_show_on_pdf: true, upi_show_amount_qr: true,
 };
 
 export default function SettingsPage() {
@@ -54,6 +62,10 @@ export default function SettingsPage() {
             default_sgst_pct: Number(json.settings.default_sgst_pct ?? 9),
             terms: json.settings.terms ?? [],
             brand_footer: json.settings.brand_footer ?? [],
+            upi_id: json.settings.upi_id ?? '',
+            upi_payee_name: json.settings.upi_payee_name ?? '',
+            upi_show_on_pdf: json.settings.upi_show_on_pdf ?? true,
+            upi_show_amount_qr: json.settings.upi_show_amount_qr ?? true,
           });
         }
       } catch (e: any) {
@@ -118,6 +130,11 @@ export default function SettingsPage() {
         </div>
       )}
 
+      <div>
+        <h2 className="section-heading mb-4">Notifications</h2>
+        <NotificationToggle />
+      </div>
+
       <Section title="Shop Identity">
         <Field label="Shop Name *" value={s.shop_name} onChange={(v) => setS({ ...s, shop_name: v })} />
         <Field label="Tagline" value={s.tagline} onChange={(v) => setS({ ...s, tagline: v })} />
@@ -149,6 +166,42 @@ export default function SettingsPage() {
           onChange={(v) => setS({ ...s, default_sgst_pct: parseFloat(v) || 0 })} />
         <Field label="Authorised for (signature line)" value={s.authorised_for}
           onChange={(v) => setS({ ...s, authorised_for: v })} />
+      </Section>
+
+      <Section title="UPI Payment (QR on every PDF)">
+        <Field label="UPI ID (VPA)" value={s.upi_id}
+          onChange={(v) => setS({ ...s, upi_id: v })} />
+        <Field label="Payee Name (shown when customer scans)" value={s.upi_payee_name}
+          onChange={(v) => setS({ ...s, upi_payee_name: v })} />
+        <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="flex items-start gap-2 p-3 rounded-lg border border-line hover:bg-canvas-subtle cursor-pointer transition-colors">
+            <input type="checkbox"
+              checked={s.upi_show_on_pdf}
+              onChange={(e) => setS({ ...s, upi_show_on_pdf: e.target.checked })}
+              className="mt-0.5" />
+            <span className="text-sm">
+              <span className="font-medium block">Show UPI QR on PDFs</span>
+              <span className="text-xs text-ink-muted">Master toggle. Uncheck to hide all QRs from generated PDFs.</span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2 p-3 rounded-lg border border-line hover:bg-canvas-subtle cursor-pointer transition-colors">
+            <input type="checkbox"
+              checked={s.upi_show_amount_qr}
+              onChange={(e) => setS({ ...s, upi_show_amount_qr: e.target.checked })}
+              className="mt-0.5"
+              disabled={!s.upi_show_on_pdf} />
+            <span className="text-sm">
+              <span className="font-medium block">Pre-fill amount in QR</span>
+              <span className="text-xs text-ink-muted">Customer scans → app opens with the exact grand total. Just tap pay.</span>
+            </span>
+          </label>
+        </div>
+        {s.upi_id && (
+          <div className="md:col-span-2 mt-1 p-3 rounded-lg bg-dc-blue-soft border border-dc-blue/20 text-xs text-dc-blue">
+            ✓ UPI QR will appear on every PDF as <code className="font-mono font-semibold">{s.upi_id}</code>
+            {s.upi_show_amount_qr ? ' with the exact amount pre-filled' : ' as an open-amount QR'}.
+          </div>
+        )}
       </Section>
 
       <Section title="Terms & Conditions">

@@ -116,10 +116,23 @@ export async function POST(req: NextRequest) {
       quotationId = created.id;
     } else {
       // ----- UPDATE -----
+      // Fetch existing status to enforce "lock date after Convert to Sale"
+      const { data: existing } = await admin
+        .from('quotations')
+        .select('status')
+        .eq('id', quotationId)
+        .single();
+
+      // Strip quote_date from the update if the quote is already accepted (sold)
+      const safeHeader = { ...payload.header };
+      if (existing?.status === 'accepted' && 'quote_date' in safeHeader) {
+        delete (safeHeader as Record<string, unknown>).quote_date;
+      }
+
       const { error: updErr } = await admin
         .from('quotations')
         .update({
-          ...payload.header,
+          ...safeHeader,
           subtotal,
           cgst_amount,
           sgst_amount,

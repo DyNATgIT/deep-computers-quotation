@@ -23,6 +23,11 @@ const SettingsSchema = z.object({
   brand_footer: z.array(z.string().max(50)).max(40).optional(),
   default_cgst_pct: z.number().min(0).max(100).optional(),
   default_sgst_pct: z.number().min(0).max(100).optional(),
+  // UPI fields
+  upi_id: z.string().max(100).optional().nullable(),
+  upi_payee_name: z.string().max(100).optional().nullable(),
+  upi_show_on_pdf: z.boolean().optional(),
+  upi_show_amount_qr: z.boolean().optional(),
 });
 
 export async function GET() {
