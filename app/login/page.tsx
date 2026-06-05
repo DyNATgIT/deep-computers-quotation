@@ -4,8 +4,9 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase-browser';
-import { ArrowRight, Loader2, Sparkles, Package, MessageCircle, Cpu } from 'lucide-react';
+import { ArrowRight, Loader2, Sparkles, Package, MessageCircle } from 'lucide-react';
 import Logo from '@/components/Logo';
+import TiltLogo from '@/components/TiltLogo';
 import Image from 'next/image';
 
 export default function LoginPage() {
@@ -47,29 +48,17 @@ function LoginForm() {
       {/* LEFT — Hero */}
       <div className="hidden lg:flex flex-1 relative items-center justify-center p-12 z-10">
         <div className="relative max-w-md text-center space-y-8 animate-slide-up">
-          {/* Floating logo with glow */}
-          <div className="relative flex justify-center">
-            <div className="absolute inset-0 bg-gradient-brand opacity-30 blur-3xl rounded-full scale-75" />
-            <div className="relative">
-              <Image
-                src="/dc-logo.jpg"
-                alt="Deep Computers"
-                width={220}
-                height={220}
-                className="object-contain animate-float"
-                priority
-              />
-            </div>
-          </div>
+          {/* Floating logo with cursor tilt */}
+          <TiltLogo size={220} />
 
           <div className="space-y-3">
             <h1 className="text-5xl font-extrabold tracking-[-0.03em] text-gradient leading-none">
               DEEP COMPUTERS
             </h1>
             <p className="text-base text-ink-muted leading-relaxed">
-              The AI-powered quotation system,
+              Quotations for your computer shop —
               <br />
-              <span className="text-ink">re-imagined for the modern shop.</span>
+              <span className="text-ink">faster than the customer expects.</span>
             </p>
           </div>
 
@@ -91,10 +80,6 @@ function LoginForm() {
             />
           </div>
 
-          <div className="flex items-center justify-center gap-2 text-xs text-ink-faint pt-2">
-            <Cpu className="h-3 w-3" />
-            <span>Crafted in Bhopal · Powered by Gemini AI</span>
-          </div>
         </div>
       </div>
 
