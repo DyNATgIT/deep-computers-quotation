@@ -217,8 +217,22 @@ export default function HistoryPage() {
                 </td>
               </tr>
             ) : (
-              filtered.map((qt) => (
-                <tr key={qt.id} className="hover:bg-canvas-subtle transition-colors">
+              filtered.map((qt) => {
+                const statusColors: Record<string, string> = {
+                  draft: 'before:bg-slate-300',
+                  sent: 'before:bg-dc-blue',
+                  accepted: 'before:bg-emerald-500',
+                  rejected: 'before:bg-status-danger',
+                  expired: 'before:bg-status-warning',
+                };
+                const statusBar = statusColors[qt.status] ?? 'before:bg-slate-300';
+                return (
+                <tr key={qt.id} className={clsx(
+                  'group hover:bg-canvas-subtle transition-all relative',
+                  'before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r-full',
+                  'before:opacity-0 group-hover:before:opacity-100 hover:before:opacity-100 before:transition-opacity',
+                  statusBar,
+                )}>
                   <td className="px-4 py-3 font-mono text-xs">
                     <Link href={`/quotation/${qt.id}`} className="text-dc-blue hover:text-dc-blue transition-colors">
                       {qt.quote_number}
@@ -277,7 +291,8 @@ export default function HistoryPage() {
                     </div>
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>

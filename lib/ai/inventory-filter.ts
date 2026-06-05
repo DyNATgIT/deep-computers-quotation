@@ -5,30 +5,40 @@ import type { CustomerProfile } from '@/types/suggestion';
  * Per profile, which slots are RELEVANT.
  * The AI only receives stock for these categories — saves a LOT of tokens
  * (and prevents the AI from suggesting a printer for a gaming build).
+ *
+ * Note: LAPTOP is included in profiles where a laptop is a sensible
+ * alternative to a desktop build (office, student, video editing).
+ * Gaming sometimes uses gaming laptops but most enthusiasts prefer desktop.
  */
 const RELEVANT_SLOTS: Record<CustomerProfile, Slot[]> = {
   OFFICE: [
+    'LAPTOP',
     'PROCESSOR', 'MOTHERBOARD', 'RAM', 'SSD', 'HDD',
     'CABINET', 'SMPS', 'MONITOR', 'KEYBOARD', 'MOUSE', 'UPS', 'OTHER',
   ],
   GAMING: [
+    'LAPTOP',
     'PROCESSOR', 'MOTHERBOARD', 'RAM', 'SSD', 'HDD', 'GRAPHIC CARD',
     'CABINET', 'SMPS', 'MONITOR', 'KEYBOARD', 'MOUSE', 'SPEAKER', 'OTHER',
   ],
   VIDEO_EDITING: [
+    'LAPTOP',
     'PROCESSOR', 'MOTHERBOARD', 'RAM', 'SSD', 'HDD', 'GRAPHIC CARD',
     'CABINET', 'SMPS', 'MONITOR', 'KEYBOARD', 'MOUSE', 'UPS', 'OTHER',
   ],
   STUDENT: [
+    'LAPTOP',
     'PROCESSOR', 'MOTHERBOARD', 'RAM', 'SSD', 'HDD',
     'CABINET', 'SMPS', 'MONITOR', 'KEYBOARD', 'MOUSE', 'OTHER',
   ],
   WORKSTATION: [
+    'LAPTOP',
     'PROCESSOR', 'MOTHERBOARD', 'RAM', 'SSD', 'HDD', 'GRAPHIC CARD',
     'CABINET', 'SMPS', 'MONITOR', 'KEYBOARD', 'MOUSE', 'UPS', 'OTHER',
   ],
   // CUSTOM = send everything; let the AI decide
   CUSTOM: [
+    'LAPTOP',
     'PROCESSOR', 'MOTHERBOARD', 'RAM', 'SSD', 'HDD', 'GRAPHIC CARD',
     'CABINET', 'SMPS', 'MONITOR', 'KEYBOARD', 'MOUSE', 'SPEAKER',
     'UPS', 'PRINTER', 'DVD WRITER', 'OTHER',
@@ -61,7 +71,6 @@ export function trimByCategory<T extends { category: string | null; price: numbe
       out.push(...arr);
       continue;
     }
-    // Sort by price; pick cheapest few, midrange few, most expensive few
     const sorted = [...arr].sort((a, b) => a.price - b.price);
     const third = Math.floor(maxPerCategory / 3);
     const cheap = sorted.slice(0, third);

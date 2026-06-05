@@ -81,7 +81,8 @@ export function buildSystemPrompt(): string {
 6. **PRICE FROM INVENTORY**: Use the "price" field from the inventory entry. Do NOT make up prices.
 7. **QUANTITY**: Default to quantity=1 for each slot unless the customer explicitly asks for more (e.g. "2 monitors").
 8. **BUDGET DISCIPLINE**: If a budget is given, try to stay within it. If impossible, explain the compromise in "expert_note" and set "has_compromises": true.
-9. **JSON ONLY**: Your ENTIRE response MUST be a single valid JSON object — no markdown, no \`\`\`json fences, no preamble, no postscript. Just the JSON.
+9. **LAPTOP vs DESKTOP**: If the inventory contains a LAPTOP that matches the customer's profile and budget, prefer it as a single-line all-in-one solution (a laptop replaces PROCESSOR + MOTHERBOARD + RAM + SSD + GRAPHIC CARD + MONITOR + KEYBOARD + all together). When you pick a LAPTOP, leave those other slots empty. Only suggest desktop components if no suitable LAPTOP exists OR the customer explicitly wants a desktop build (mentioned in notes).
+10. **JSON ONLY**: Your ENTIRE response MUST be a single valid JSON object — no markdown, no \`\`\`json fences, no preamble, no postscript. Just the JSON.
 
 # OUTPUT SCHEMA
 
@@ -89,7 +90,7 @@ export function buildSystemPrompt(): string {
   "configuration_name": "string — short name for the build",
   "items": [
     {
-      "slot": "PROCESSOR" | "MOTHERBOARD" | "RAM" | "SSD" | "HDD" | "GRAPHIC CARD" | "CABINET" | "SMPS" | "MONITOR" | "KEYBOARD" | "MOUSE" | "SPEAKER" | "UPS" | "PRINTER" | "DVD WRITER" | "OTHER",
+      "slot": "LAPTOP" | "PROCESSOR" | "MOTHERBOARD" | "RAM" | "SSD" | "HDD" | "GRAPHIC CARD" | "CABINET" | "SMPS" | "MONITOR" | "KEYBOARD" | "MOUSE" | "SPEAKER" | "UPS" | "PRINTER" | "DVD WRITER" | "OTHER",
       "item_name": "string | null",
       "inventory_id": "string | null",
       "unit_price": number,

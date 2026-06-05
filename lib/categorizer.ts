@@ -9,6 +9,23 @@ import type { Slot } from '@/types/inventory';
  * (e.g. "RYZEN 5 5600G PROCESSOR" must match PROCESSOR, not GRAPHIC CARD.)
  */
 const RULES: { slot: Slot; patterns: RegExp[] }[] = [
+  // --- Laptops (highest priority — "Lenovo ThinkPad i5" should NOT be categorized as PROCESSOR) ---
+  {
+    slot: 'LAPTOP',
+    patterns: [
+      /\blaptop\b/i,
+      /\bnotebook\b/i,
+      /\bultrabook\b/i,
+      /\b(thinkpad|ideapad|legion|yoga|thinkbook)\b/i,           // Lenovo
+      /\b(inspiron|latitude|vostro|xps|alienware|precision)\b/i, // Dell
+      /\b(pavilion|envy|elitebook|probook|omen|victus|spectre)\b/i, // HP
+      /\b(macbook)\b/i,                                          // Apple
+      /\b(zenbook|vivobook|tuf gaming|rog (zephyrus|strix|flow))\b/i, // ASUS
+      /\b(swift|aspire|nitro|predator|spin|travelmate)\b/i,      // Acer
+      /\b(katana|stealth|raider|cyborg|crosshair|sword)\b/i,     // MSI laptop lines
+      /\b(galaxy book)\b/i,                                      // Samsung
+    ],
+  },
   // --- Processors ---
   {
     slot: 'PROCESSOR',

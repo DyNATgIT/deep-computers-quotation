@@ -82,8 +82,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <span className="font-medium">Sign out</span>
             </button>
           </form>
-                    </div>
-        
+          <div className="px-3 mt-3 pt-3 border-t border-line-subtle/60">
+            <p className="text-[10px] text-ink-faint tracking-[0.12em] uppercase font-semibold">
+              AI · Crafted in Bhopal
+            </p>
+          </div>
+        </div>
       </aside>
 
       {/* MOBILE TOPBAR */}

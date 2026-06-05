@@ -23,6 +23,7 @@ export interface SlotColor {
 // Carefully chosen — soft, distinct, no two adjacent hues clash.
 // All work on white background and pass AA contrast.
 export const SLOT_COLORS: Record<Slot, SlotColor> = {
+  LAPTOP:        { bg: 'bg-pink-50',    text: 'text-pink-700',    border: 'border-pink-200',    dot: 'bg-pink-500'    },
   PROCESSOR:     { bg: 'bg-blue-50',    text: 'text-blue-700',    border: 'border-blue-200',    dot: 'bg-blue-500'    },
   MOTHERBOARD:   { bg: 'bg-indigo-50',  text: 'text-indigo-700',  border: 'border-indigo-200',  dot: 'bg-indigo-500'  },
   RAM:           { bg: 'bg-violet-50',  text: 'text-violet-700',  border: 'border-violet-200',  dot: 'bg-violet-500'  },

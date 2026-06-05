@@ -5,6 +5,7 @@
  *  - PDF generator → renders rows in this order
  */
 export const SLOTS = [
+  'LAPTOP',
   'PROCESSOR',
   'MOTHERBOARD',
   'RAM',
