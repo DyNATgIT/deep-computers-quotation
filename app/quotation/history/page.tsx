@@ -229,8 +229,8 @@ export default function HistoryPage() {
                 return (
                 <tr key={qt.id} className={clsx(
                   'group hover:bg-canvas-subtle transition-all relative',
-                  'before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r-full',
-                  'before:opacity-0 group-hover:before:opacity-100 hover:before:opacity-100 before:transition-opacity',
+                  'before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full',
+                  'before:opacity-80 group-hover:before:opacity-100 before:transition-opacity',
                   statusBar,
                 )}>
                   <td className="px-4 py-3 font-mono text-xs">

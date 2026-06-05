@@ -10,6 +10,8 @@ import {
 import clsx from 'clsx';
 import { createClient } from '@/lib/supabase-browser';
 import { SLOTS, type Slot } from '@/types/inventory';
+import SlotPill from '@/components/SlotPill';
+import { celebrate } from '@/lib/confetti';
 import { CUSTOMER_PROFILES, PROFILE_LABELS, type CustomerProfile } from '@/types/suggestion';
 import type { QuotationHeader, QuotationRow, GstMode } from '@/types/quotation';
 import ItemFieldEditable, { type StockOption } from './ItemFieldEditable';
@@ -563,6 +565,7 @@ export default function QuotationBuilder({ loadId }: Props) {
       setHeader((h) => ({ ...h, status: 'accepted' }));
       const warn = json.warnings?.length ? ` Warnings: ${json.warnings.join(' | ')}` : '';
       setSuccess(`Converted to sale: ${json.decremented} items decremented, ${json.skipped} skipped.${warn}`);
+      celebrate();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (e: any) {
       setError(`Convert failed: ${e.message}`);
@@ -739,13 +742,16 @@ export default function QuotationBuilder({ loadId }: Props) {
                   )}>
                     <td className="px-3 py-2 text-center text-ink-faint tabular-nums font-mono text-xs">{i + 1}</td>
                     <td className="px-3 py-2">
-                      <select
-                        value={row.slot}
-                        onChange={(e) => updateRow(row.id!, { slot: e.target.value as Slot })}
-                        className="input w-full h-8 text-xs px-1.5"
-                      >
-                        {SLOTS.map((s) => <option key={s} value={s}>{s}</option>)}
-                      </select>
+                      <div className="flex flex-col gap-1">
+                        <SlotPill slot={row.slot} />
+                        <select
+                          value={row.slot}
+                          onChange={(e) => updateRow(row.id!, { slot: e.target.value as Slot })}
+                          className="input w-full h-7 text-[11px] px-1.5"
+                        >
+                          {SLOTS.map((s) => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                      </div>
                     </td>
                     <td className="px-3 py-2">
                       <ItemFieldEditable
