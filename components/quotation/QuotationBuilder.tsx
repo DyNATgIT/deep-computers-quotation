@@ -742,12 +742,15 @@ export default function QuotationBuilder({ loadId }: Props) {
                   )}>
                     <td className="px-3 py-2 text-center text-ink-faint tabular-nums font-mono text-xs">{i + 1}</td>
                     <td className="px-3 py-2">
-                      <div className="flex flex-col gap-1">
-                        <SlotPill slot={row.slot} />
+                      <div className="relative inline-block group/slot">
+                        <SlotPill slot={row.slot} className="pr-5 cursor-pointer" />
+                        <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] opacity-60 group-hover/slot:opacity-100">▾</span>
                         <select
                           value={row.slot}
                           onChange={(e) => updateRow(row.id!, { slot: e.target.value as Slot })}
-                          className="input w-full h-7 text-[11px] px-1.5"
+                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                          title="Change slot"
+                          aria-label="Change slot"
                         >
                           {SLOTS.map((s) => <option key={s} value={s}>{s}</option>)}
                         </select>
