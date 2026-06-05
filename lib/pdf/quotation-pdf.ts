@@ -168,11 +168,7 @@ function drawTitleAndCustomer(doc: jsPDF, h: PdfHeader): number {
   doc.setFont('helvetica', 'bold').setFontSize(13).setTextColor(...BRAND);
   doc.text('QUOTATION', PAGE_W / 2, 51, { align: 'center' });
   doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...MUTED);
-  doc.text(
-    `#${h.quote_number ?? 'DRAFT'}  ·  ${fmtDate(h.created_at)}`,
-    PAGE_W / 2, 55, { align: 'center' },
-  );
-
+doc.text(fmtDate(h.created_at), PAGE_W / 2, 55, { align: 'center' });
   const custY = 62;
   doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor(...MUTED);
   doc.text('BILLED TO', MARGIN_L, custY);
