@@ -230,7 +230,6 @@ function drawItemsTable(doc: jsPDF, items: PdfRow[], startY: number): number {
     String(i + 1),
     r.slot,
     r.description ? `${r.item_name}\n${r.description}` : r.item_name,
-    r.hsn_code || _SHOP.hsn_default,
     String(r.quantity),
     fmtINR(r.unit_price),
     fmtINR(r.amount),
@@ -238,7 +237,7 @@ function drawItemsTable(doc: jsPDF, items: PdfRow[], startY: number): number {
 
   autoTable(doc, {
     startY,
-    head: [['#', 'Slot', 'Description', 'HSN', 'Qty', 'Rate', 'Amount']],
+    head: [['#', 'Slot', 'Description', 'Qty', 'Rate', 'Amount']],
     body,
     theme: 'plain',
     margin: { left: MARGIN_L, right: MARGIN_R },
@@ -256,10 +255,9 @@ function drawItemsTable(doc: jsPDF, items: PdfRow[], startY: number): number {
       0: { cellWidth: 8,  halign: 'center', textColor: MUTED, fontSize: 8 },
       1: { cellWidth: 24, fontStyle: 'bold' },
       2: { cellWidth: 'auto' },
-      3: { cellWidth: 14, halign: 'center', fontSize: 8, textColor: MUTED },
-      4: { cellWidth: 12, halign: 'center' },
-      5: { cellWidth: 22, halign: 'right' },
-      6: { cellWidth: 26, halign: 'right', fontStyle: 'bold' },
+      3: { cellWidth: 12, halign: 'center' },
+      4: { cellWidth: 22, halign: 'right' },
+      5: { cellWidth: 26, halign: 'right', fontStyle: 'bold' },
     },
   });
 
