@@ -156,7 +156,7 @@ function LoginForm() {
 
           <p className="text-center text-[11px] text-ink-faint pt-5 flex items-center justify-center gap-1.5">
             <Sparkles className="h-3 w-3" />
-            The first user automatically becomes admin
+            Built to outpace the customer's wait
           </p>
         </div>
       </div>

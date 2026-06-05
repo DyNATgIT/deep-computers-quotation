@@ -130,10 +130,27 @@ async function drawHeader(doc: jsPDF, logoDataUrl: string | null) {
     drawLogoMonogram(doc, MARGIN_L, 12, 22);
   }
 
-  doc.setFont('helvetica', 'bold').setFontSize(22).setTextColor(...BRAND);
-  doc.text(_SHOP.name, MARGIN_L + 26, 20);
-  doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...MUTED);
-  doc.text(_SHOP.tagline, MARGIN_L + 26, 25);
+  // Two-tone serif wordmark: split shop name on first space.
+  // Word 1 ("Deep") in blue serif bold, Word 2 ("Computers") in red serif bold-italic.
+  const nameParts = _SHOP.name.trim().split(/\s+/);
+  const word1 = nameParts[0] ?? _SHOP.name;
+  const word2 = nameParts.slice(1).join(' ');
+  const wordmarkY = 22;
+  const wordmarkX = MARGIN_L + 26;
+
+  doc.setFont('times', 'bold').setFontSize(22).setTextColor(...ACCENT_BLUE);
+  doc.text(word1, wordmarkX, wordmarkY);
+  if (word2) {
+    const word1Width = doc.getTextWidth(word1);
+    doc.setFont('times', 'bolditalic').setTextColor(...ACCENT_RED);
+    doc.text(' ' + word2, wordmarkX + word1Width, wordmarkY);
+  }
+
+  // Tagline in uppercase with letter-spacing for premium / corporate feel
+  doc.setFont('helvetica', 'normal').setFontSize(6.5).setTextColor(...MUTED);
+  doc.setCharSpace(0.6);
+  doc.text(_SHOP.tagline.toUpperCase(), wordmarkX, wordmarkY + 4);
+  doc.setCharSpace(0);
 
   const right = PAGE_W - MARGIN_R;
   doc.setFontSize(8).setTextColor(...MUTED);
