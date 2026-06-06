@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase-server';
+import { fireSaleCompleted } from '@/lib/push-server';
 
 export const runtime = 'nodejs';
 
@@ -17,8 +18,6 @@ export async function POST(
     }
     const user = userData.user;
 
-    // Anyone authenticated can convert their own quote;
-    // admin can convert any quote.
     const body = await req.json().catch(() => ({}));
     const notes = typeof body?.notes === 'string' ? body.notes : null;
 
@@ -35,7 +34,6 @@ export async function POST(
         { status: 500 },
       );
     }
-    // RPC returns jsonb { ok, decremented, skipped, warnings, error? }
     if (!data?.ok) {
       return NextResponse.json(
         { error: data?.error ?? 'Convert refused' },
@@ -43,10 +41,32 @@ export async function POST(
       );
     }
 
+    // Fire sale-completed push to admins (best effort, non-blocking)
+    (async () => {
+      try {
+        const { data: q } = await supabase
+          .from('quotations')
+          .select('quote_number, customer_name, grand_total')
+          .eq('id', id)
+          .single();
+        if (q?.quote_number) {
+          await fireSaleCompleted({
+            quote_number: q.quote_number,
+            customer_name: q.customer_name ?? 'Customer',
+            grand_total: Number(q.grand_total ?? 0),
+            decremented: Number(data.decremented ?? 0),
+          });
+        }
+      } catch (e) {
+        console.warn('[convert] Sale-completed push failed:', e);
+      }
+    })();
+
     return NextResponse.json({
       ok: true,
       decremented: data.decremented,
       skipped: data.skipped,
+      external: data.external ?? 0,
       warnings: data.warnings ?? [],
     });
   } catch (e: any) {

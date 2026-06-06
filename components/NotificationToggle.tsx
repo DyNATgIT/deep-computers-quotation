@@ -1,15 +1,30 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bell, BellOff, Loader2, AlertCircle } from 'lucide-react';
+import { Bell, BellOff, Loader2, AlertCircle, Send } from 'lucide-react';
 import { pushSupported, getCurrentSubscription, subscribe, unsubscribe } from '@/lib/push';
 
 export default function NotificationToggle() {
   const [supported, setSupported] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [testBusy, setTestBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  const sendTest = async () => {
+    setTestBusy(true); setError(null); setSuccess(null);
+    try {
+      const res = await fetch('/api/push/test', { method: 'POST' });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
+      setSuccess(json.message ?? `Sent to ${json.sent} device(s).`);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to send test');
+    }
+    setTestBusy(false);
+    setTimeout(() => setSuccess(null), 5000);
+  };
 
   useEffect(() => {
     setSupported(pushSupported());
@@ -81,13 +96,26 @@ export default function NotificationToggle() {
             </div>
           )}
         </div>
-        <button
-          onClick={toggle}
-          disabled={busy}
-          className={enabled ? 'btn-ghost flex-shrink-0' : 'btn-brand flex-shrink-0'}
-        >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : (enabled ? 'Disable' : 'Enable')}
-        </button>
+        <div className="flex flex-col gap-2 flex-shrink-0">
+          <button
+            onClick={toggle}
+            disabled={busy || testBusy}
+            className={enabled ? 'btn-ghost' : 'btn-brand'}
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : (enabled ? 'Disable' : 'Enable')}
+          </button>
+          {enabled && (
+            <button
+              onClick={sendTest}
+              disabled={busy || testBusy}
+              className="btn-ghost text-xs flex items-center justify-center gap-1.5"
+              title="Send a test notification to this device"
+            >
+              {testBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
+              Send test
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

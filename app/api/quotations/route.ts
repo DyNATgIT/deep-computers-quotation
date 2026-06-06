@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase-server';
 import { QUOTATION_STATUSES } from '@/types/quotation';
 import { SLOTS } from '@/types/inventory';
+import { fireNewQuoteSaved } from '@/lib/push-server';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -177,6 +178,17 @@ export async function POST(req: NextRequest) {
       .select('id, quote_number, status, grand_total, created_at')
       .eq('id', quotationId)
       .single();
+
+    // Fire push notification to admins (best effort, non-blocking)
+    if (final?.quote_number) {
+      const userEmail = userData?.user?.email ?? null;
+      fireNewQuoteSaved({
+        quote_number: final.quote_number,
+        customer_name: payload.header.customer_name,
+        grand_total: Number(final.grand_total ?? 0),
+        created_by_email: userEmail,
+      }).catch((e) => console.warn('[quotations] push notify failed:', e));
+    }
 
     return NextResponse.json({ ok: true, quotation: final });
   } catch (e: any) {

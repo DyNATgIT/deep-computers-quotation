@@ -8,7 +8,7 @@
 import webpush from 'web-push';
 import { createSupabaseAdminClient } from './supabase-server';
 
-const LOW_STOCK_THRESHOLD = 3;
+const LOW_STOCK_THRESHOLD = 10;
 
 function configureWebPush(): boolean {
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -97,4 +97,86 @@ export async function fireLowStockAlertIfNeeded(quotationId: string) {
       tag: 'low-stock-batch',
     });
   }
+}
+
+/**
+ * Push admins when a NEW quotation is saved (by anyone, including themselves).
+ * Useful for shop owners tracking what staff is selling in real-time.
+ */
+export async function fireNewQuoteSaved(opts: {
+  quote_number: string;
+  customer_name: string;
+  grand_total: number;
+  created_by_email?: string | null;
+}) {
+  const total = Number(opts.grand_total).toLocaleString('en-IN', {
+    minimumFractionDigits: 0, maximumFractionDigits: 0,
+  });
+  const by = opts.created_by_email ? ` by ${opts.created_by_email.split('@')[0]}` : '';
+  await sendToAdmins({
+    title: '📝 New Quotation',
+    body: `${opts.quote_number} · ${opts.customer_name} · Rs. ${total}${by}`,
+    url: '/quotation/history',
+    tag: `new-quote-${opts.quote_number}`,
+  });
+}
+
+/**
+ * Push admins when a quotation is converted to a SALE.
+ * Celebratory moment — track shop activity remotely.
+ */
+export async function fireSaleCompleted(opts: {
+  quote_number: string;
+  customer_name: string;
+  grand_total: number;
+  decremented: number;
+}) {
+  const total = Number(opts.grand_total).toLocaleString('en-IN', {
+    minimumFractionDigits: 0, maximumFractionDigits: 0,
+  });
+  await sendToAdmins({
+    title: '💰 Sale Completed',
+    body: `${opts.quote_number} · ${opts.customer_name} · Rs. ${total} (${opts.decremented} items)`,
+    url: '/quotation/history',
+    tag: `sale-${opts.quote_number}`,
+  });
+}
+
+/**
+ * Send a test push to the CURRENT user only (for the "Send test" button in Settings).
+ */
+export async function sendTestPushToUser(userId: string) {
+  if (!configureWebPush()) {
+    throw new Error('VAPID keys not configured on server. Add NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT to env.');
+  }
+  const admin = createSupabaseAdminClient();
+  const { data: subs } = await admin
+    .from('push_subscriptions')
+    .select('*')
+    .eq('user_id', userId);
+  if (!subs || subs.length === 0) {
+    return { sent: 0, message: 'No subscribed devices found for this user. Enable notifications first.' };
+  }
+  let sent = 0;
+  const dead: string[] = [];
+  await Promise.all(subs.map(async (sub: any) => {
+    try {
+      await webpush.sendNotification(
+        { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+        JSON.stringify({
+          title: '🔔 Deep Computers — Test',
+          body: 'Push notifications are working perfectly. You\'ll see real alerts for low stock and sales.',
+          url: '/settings',
+          tag: 'test-push',
+        }),
+      );
+      sent++;
+    } catch (e: any) {
+      if (e?.statusCode === 410 || e?.statusCode === 404) dead.push(sub.endpoint);
+    }
+  }));
+  if (dead.length > 0) {
+    await admin.from('push_subscriptions').delete().in('endpoint', dead);
+  }
+  return { sent, message: sent === 0 ? 'All your subscriptions were stale and have been cleaned up. Re-enable notifications.' : `Sent to ${sent} device(s).` };
 }
