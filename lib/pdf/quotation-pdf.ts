@@ -329,9 +329,9 @@ function drawBottomTrio(
   upiAmountQr: string | null,
   upiStaticQr: string | null,
 ) {
-  let y = Math.max(startY, 178);
+  let y = Math.max(startY, 168);
 
-  // ===== ROW 1: Terms & Conditions (FULL WIDTH — no truncation) =====
+  // ===== ROW 1: Terms & Conditions (FULL WIDTH) =====
   doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...BRAND);
   doc.text('TERMS & CONDITIONS', MARGIN_L, y);
 
@@ -343,60 +343,94 @@ function drawBottomTrio(
     ty += lines.length * 3.2;
   });
 
-  y = ty + 5; // start row 2 below terms with 5mm gap
+  y = ty + 5; // gap before row 2
 
-  // ===== ROW 2: QR (left) + Signature (right) =====
+  // ===== ROW 2: QR card (left 50%) | Signature card (right 50%) =====
   const hasQr = !!(upiAmountQr || upiStaticQr);
-  const qrColW = hasQr ? CONTENT_W * 0.45 : 0;
-  const sigColW = CONTENT_W - qrColW - (hasQr ? 4 : 0);
+  const gap = 4;
+  const colW = (CONTENT_W - gap) / 2;
+  const rowH = 50; // both cards same height for balance
 
+  // --- LEFT CARD: SCAN TO PAY ---
   if (hasQr) {
-    const qrX = MARGIN_L;
-    const qrTop = y;
+    const x = MARGIN_L;
+    const cx = x + colW / 2;
 
-    doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...ACCENT_BLUE);
-    doc.text('SCAN TO PAY', qrX + qrColW / 2, qrTop, { align: 'center' });
+    // Card background
+    doc.setFillColor(250, 252, 254);
+    doc.rect(x, y, colW, rowH, 'F');
+    doc.setDrawColor(...BORDER).setLineWidth(0.3);
+    doc.rect(x, y, colW, rowH, 'S');
+    // Accent top border
+    doc.setFillColor(...ACCENT_BLUE);
+    doc.rect(x, y, colW, 0.8, 'F');
+
+    // Label badge
+    doc.setFont('helvetica', 'bold').setFontSize(7).setTextColor(...ACCENT_BLUE);
+    doc.setCharSpace(0.5);
+    doc.text('SCAN TO PAY', cx, y + 5, { align: 'center' });
+    doc.setCharSpace(0);
 
     const bothQrs = !!(upiAmountQr && upiStaticQr);
-    const sz = bothQrs ? 24 : 28;
+    const sz = bothQrs ? 22 : 26;
+    const qrTop = y + 8;
 
     if (bothQrs) {
-      const ax = qrX + qrColW / 2 - sz - 2;
-      doc.addImage(upiAmountQr!, 'PNG', ax, qrTop + 3, sz, sz);
-      doc.setFont('helvetica', 'bold').setFontSize(6.5).setTextColor(...ACCENT_BLUE);
-      doc.text('PAY EXACT AMOUNT', ax + sz / 2, qrTop + 3 + sz + 2.5, { align: 'center' });
-
-      const bx = qrX + qrColW / 2 + 2;
-      doc.addImage(upiStaticQr!, 'PNG', bx, qrTop + 3, sz, sz);
-      doc.setFont('helvetica', 'bold').setFontSize(6.5).setTextColor(...MUTED);
-      doc.text('PAY ANY AMOUNT', bx + sz / 2, qrTop + 3 + sz + 2.5, { align: 'center' });
+      const ax = cx - sz - 2;
+      const bx = cx + 2;
+      doc.addImage(upiAmountQr!, 'PNG', ax, qrTop, sz, sz);
+      doc.addImage(upiStaticQr!, 'PNG', bx, qrTop, sz, sz);
+      doc.setFont('helvetica', 'bold').setFontSize(5.8).setTextColor(...ACCENT_BLUE);
+      doc.text('EXACT AMOUNT', ax + sz / 2, qrTop + sz + 2.2, { align: 'center' });
+      doc.setTextColor(...MUTED);
+      doc.text('ANY AMOUNT', bx + sz / 2, qrTop + sz + 2.2, { align: 'center' });
     } else {
       const qr = (upiAmountQr ?? upiStaticQr)!;
-      const xx = qrX + qrColW / 2 - sz / 2;
-      doc.addImage(qr, 'PNG', xx, qrTop + 3, sz, sz);
+      doc.addImage(qr, 'PNG', cx - sz / 2, qrTop, sz, sz);
     }
 
-    const upiYBottom = qrTop + 3 + (bothQrs ? 24 + 6 : 28 + 3);
+    // UPI ID at bottom of card
     if (_SHOP.upi_id) {
-      doc.setFont('helvetica', 'normal').setFontSize(6.5).setTextColor(...MUTED);
-      doc.text('UPI', qrX + qrColW / 2, upiYBottom, { align: 'center' });
+      const upiY = y + rowH - 8;
+      doc.setFont('helvetica', 'normal').setFontSize(6).setTextColor(...MUTED);
+      doc.text('UPI ID', cx, upiY, { align: 'center' });
       doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...BRAND);
-      doc.text(_SHOP.upi_id, qrX + qrColW / 2, upiYBottom + 3.5, { align: 'center' });
-
-      doc.setFont('helvetica', 'normal').setFontSize(5.5).setTextColor(...MUTED);
-      doc.text('PhonePe · GPay · Paytm · BHIM · Amazon Pay', qrX + qrColW / 2, upiYBottom + 7, { align: 'center' });
+      doc.text(_SHOP.upi_id, cx, upiY + 3.5, { align: 'center' });
     }
   }
 
-  // ===== Signature (right) — GST REMOVED (already in header) =====
-  const sigX = MARGIN_L + qrColW + (hasQr ? 4 : 0);
-  const sigBottomY = y + 26;
-  doc.setFont('helvetica', 'italic').setFontSize(8).setTextColor(...MUTED);
-  doc.text(_SHOP.authorised_for, sigX + sigColW / 2, sigBottomY, { align: 'center' });
+  // --- RIGHT CARD: SIGNATURE ---
+  const sx = MARGIN_L + (hasQr ? colW + gap : 0);
+  const sw = hasQr ? colW : CONTENT_W;
+  const scx = sx + sw / 2;
+
+  doc.setFillColor(250, 252, 254);
+  doc.rect(sx, y, sw, rowH, 'F');
+  doc.setDrawColor(...BORDER).setLineWidth(0.3);
+  doc.rect(sx, y, sw, rowH, 'S');
+  doc.setFillColor(...ACCENT_RED);
+  doc.rect(sx, y, sw, 0.8, 'F');
+
+  // Top "FOR" label
+  doc.setFont('helvetica', 'bold').setFontSize(7).setTextColor(...ACCENT_RED);
+  doc.setCharSpace(0.5);
+  doc.text('FOR', scx, y + 5, { align: 'center' });
+  doc.setCharSpace(0);
+
+  // Shop / authorised_for in middle
+  doc.setFont('helvetica', 'italic').setFontSize(9).setTextColor(...BRAND);
+  doc.text(_SHOP.authorised_for, scx, y + 12, { align: 'center' });
+
+  // Signature line
+  const lineY = y + rowH - 11;
   doc.setDrawColor(180, 180, 180).setLineWidth(0.3);
-  doc.line(sigX + 4, sigBottomY + 14, sigX + sigColW - 4, sigBottomY + 14);
-  doc.setFont('helvetica', 'bold').setFontSize(8.5).setTextColor(...BRAND);
-  doc.text('Authorised Signatory', sigX + sigColW / 2, sigBottomY + 18, { align: 'center' });
+  doc.line(sx + 8, lineY, sx + sw - 8, lineY);
+
+  // Caption
+  doc.setFont('helvetica', 'bold').setFontSize(7.5).setTextColor(...MUTED);
+  doc.setCharSpace(0.4);
+  doc.text('AUTHORISED SIGNATORY', scx, lineY + 4, { align: 'center' });
+  doc.setCharSpace(0);
 }
 
 // ============================================================
@@ -405,38 +439,69 @@ function drawBottomTrio(
 function drawFooter(doc: jsPDF) {
   const pageH = doc.internal.pageSize.getHeight();
 
-  // ===== Bank details highlighted strip (more prominent) =====
+  // ===== Bank details card (grid layout) =====
   if (_SHOP.bank.name) {
-    const stripY = pageH - 20;
-    const stripH = 8.5;
-    // Soft blue tint background
-    doc.setFillColor(235, 244, 255);
-    doc.rect(MARGIN_L, stripY, CONTENT_W, stripH, 'F');
-    // Thin accent border on left edge
+    const cardY = pageH - 22;
+    const cardH = 13;
+    // Card background — soft blue
+    doc.setFillColor(239, 246, 255);
+    doc.rect(MARGIN_L, cardY, CONTENT_W, cardH, 'F');
+    // Accent left edge
     doc.setFillColor(...ACCENT_BLUE);
-    doc.rect(MARGIN_L, stripY, 1, stripH, 'F');
+    doc.rect(MARGIN_L, cardY, 1.2, cardH, 'F');
 
-    // Label
-    doc.setFont('helvetica', 'bold').setFontSize(6.5).setTextColor(...ACCENT_BLUE);
+    // Title
+    doc.setFont('helvetica', 'bold').setFontSize(7).setTextColor(...ACCENT_BLUE);
     doc.setCharSpace(0.5);
-    doc.text('BANK DETAILS', MARGIN_L + 3, stripY + 3);
+    doc.text('BANK DETAILS', MARGIN_L + 4, cardY + 4);
     doc.setCharSpace(0);
 
-    // Value line — bigger, darker, bold key/value pairs
-    const parts: string[] = [];
-    parts.push(_SHOP.bank.name);
-    if (_SHOP.bank.branch) parts.push(_SHOP.bank.branch);
-    if (_SHOP.bank.account_name) parts.push(`A/c Name: ${_SHOP.bank.account_name}`);
-    if (_SHOP.bank.account_no) parts.push(`A/c No: ${_SHOP.bank.account_no}`);
-    if (_SHOP.bank.ifsc) parts.push(`IFSC: ${_SHOP.bank.ifsc}`);
+    // Build columns dynamically (skip empty fields). Each gets its own slot.
+    const cols: Array<{ label: string; value: string; flex: number }> = [];
+    if (_SHOP.bank.name)         cols.push({ label: 'BANK',         value: _SHOP.bank.name,         flex: 1.1 });
+    if (_SHOP.bank.branch)       cols.push({ label: 'BRANCH',       value: _SHOP.bank.branch,       flex: 1.4 });
+    if (_SHOP.bank.account_name) cols.push({ label: 'A/C NAME',     value: _SHOP.bank.account_name, flex: 1.2 });
+    if (_SHOP.bank.account_no)   cols.push({ label: 'A/C NO',       value: _SHOP.bank.account_no,   flex: 1.4 });
+    if (_SHOP.bank.ifsc)         cols.push({ label: 'IFSC',         value: _SHOP.bank.ifsc,         flex: 1.0 });
 
-    doc.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(...BRAND);
-    doc.text(parts.join('  ·  '), MARGIN_L + 3, stripY + 6.5);
+    if (cols.length > 0) {
+      // After "BANK DETAILS" title there is some space; distribute cols across remaining width by flex weight
+      const titleEndX = MARGIN_L + 30;
+      const gridX = titleEndX;
+      const gridW = CONTENT_W - (titleEndX - MARGIN_L) - 2;
+      const totalFlex = cols.reduce((s, c) => s + c.flex, 0);
+
+      let cx = gridX;
+      cols.forEach((c, i) => {
+        const colW = (c.flex / totalFlex) * gridW;
+        // Label
+        doc.setFont('helvetica', 'bold').setFontSize(5.5).setTextColor(...MUTED);
+        doc.setCharSpace(0.4);
+        doc.text(c.label, cx, cardY + 4);
+        doc.setCharSpace(0);
+        // Value (auto-shrink font if it overflows column)
+        let valueFont = 8;
+        doc.setFont('helvetica', 'bold').setTextColor(...BRAND);
+        doc.setFontSize(valueFont);
+        while (doc.getTextWidth(c.value) > colW - 2 && valueFont > 6) {
+          valueFont -= 0.5;
+          doc.setFontSize(valueFont);
+        }
+        doc.text(c.value, cx, cardY + 9);
+
+        // Vertical separator
+        if (i < cols.length - 1) {
+          doc.setDrawColor(210, 220, 235).setLineWidth(0.2);
+          doc.line(cx + colW - 1, cardY + 2.5, cx + colW - 1, cardY + cardH - 2.5);
+        }
+        cx += colW;
+      });
+    }
   }
 
-  // Brand footer strip (at very bottom)
+  // ===== Brand footer strip (very bottom) =====
   doc.setFont('helvetica', 'normal').setFontSize(6).setTextColor(150, 150, 150);
-  doc.text(_SHOP.brand_footer.join('   ·   '), PAGE_W / 2, pageH - 6, { align: 'center' });
+  doc.text(_SHOP.brand_footer.join('   ·   '), PAGE_W / 2, pageH - 5, { align: 'center' });
 }
 
 // ============================================================
