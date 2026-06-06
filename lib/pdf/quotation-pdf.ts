@@ -232,7 +232,8 @@ function drawItemsTable(doc: jsPDF, items: PdfRow[], startY: number): number {
   const body = items.map((r, i) => [
     String(i + 1),
     r.slot,
-    r.description ? `${r.item_name}\n${r.description}` : r.item_name,
+    r.description ? `${r.item_name}
+${r.description}` : r.item_name,
     String(r.quantity),
     fmtINR(r.unit_price),
     fmtINR(r.amount),
@@ -243,7 +244,9 @@ function drawItemsTable(doc: jsPDF, items: PdfRow[], startY: number): number {
     head: [['#', 'Slot', 'Description', 'Qty', 'Rate', 'Amount']],
     body,
     theme: 'plain',
-    margin: { left: MARGIN_L, right: MARGIN_R },
+    // Reserve 30mm at bottom so autoTable paginates BEFORE running into the
+    // footer/totals/QR area. Pagination on subsequent pages picks up from y=20.
+    margin: { left: MARGIN_L, right: MARGIN_R, top: 20, bottom: 30 },
     styles: { fontSize: 9, cellPadding: 2.2, textColor: BRAND },
     headStyles: {
       fillColor: [245, 247, 251],
@@ -321,116 +324,78 @@ function drawTotals(doc: jsPDF, data: PdfData, startY: number): number {
 }
 
 // ============================================================
-//  BOTTOM TRIO: Terms (left) — UPI QRs (center) — Signature (right)
+//  BOTTOM BLOCK: Terms (left) + QR (right, matched height) + compact Signature
 // ============================================================
-function drawBottomTrio(
+function drawBottomBlock(
   doc: jsPDF,
   startY: number,
-  upiAmountQr: string | null,
   upiStaticQr: string | null,
 ) {
-  let y = Math.max(startY, 168);
+  let y = startY;
+  const hasQr = !!upiStaticQr;
 
-  // ===== ROW 1: Terms & Conditions (FULL WIDTH) =====
+  // ----- Layout: Terms left ~65%, QR card right ~35% -----
+  const qrColW = hasQr ? 50 : 0;
+  const gap = hasQr ? 6 : 0;
+  const termsW = CONTENT_W - qrColW - gap;
+
+  // ----- Terms (left) -----
   doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...BRAND);
   doc.text('TERMS & CONDITIONS', MARGIN_L, y);
-
   doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor(60, 60, 60);
   let ty = y + 4;
   _SHOP.terms.forEach((t, i) => {
-    const lines = doc.splitTextToSize(`${i + 1}.  ${t}`, CONTENT_W - 4);
+    const lines = doc.splitTextToSize(`${i + 1}.  ${t}`, termsW - 4);
     doc.text(lines, MARGIN_L, ty);
     ty += lines.length * 3.2;
   });
 
-  y = ty + 5; // gap before row 2
-
-  // ===== ROW 2: QR card (left 50%) | Signature card (right 50%) =====
-  const hasQr = !!(upiAmountQr || upiStaticQr);
-  const gap = 4;
-  const colW = (CONTENT_W - gap) / 2;
-  const rowH = 50; // both cards same height for balance
-
-  // --- LEFT CARD: SCAN TO PAY ---
+  // ----- QR card (right) -----
   if (hasQr) {
-    const x = MARGIN_L;
-    const cx = x + colW / 2;
+    const qrX = MARGIN_L + termsW + gap;
+    const qrCardY = y - 2;
+    // Match height to terms block (min 48mm)
+    const qrCardH = Math.max(ty - y + 4, 48);
 
-    // Card background
     doc.setFillColor(250, 252, 254);
-    doc.rect(x, y, colW, rowH, 'F');
+    doc.rect(qrX, qrCardY, qrColW, qrCardH, 'F');
     doc.setDrawColor(...BORDER).setLineWidth(0.3);
-    doc.rect(x, y, colW, rowH, 'S');
-    // Accent top border
+    doc.rect(qrX, qrCardY, qrColW, qrCardH, 'S');
     doc.setFillColor(...ACCENT_BLUE);
-    doc.rect(x, y, colW, 0.8, 'F');
+    doc.rect(qrX, qrCardY, qrColW, 0.8, 'F');
 
-    // Label badge
+    const cx = qrX + qrColW / 2;
     doc.setFont('helvetica', 'bold').setFontSize(7).setTextColor(...ACCENT_BLUE);
     doc.setCharSpace(0.5);
-    doc.text('SCAN TO PAY', cx, y + 5, { align: 'center' });
+    doc.text('SCAN TO PAY', cx, qrCardY + 5, { align: 'center' });
     doc.setCharSpace(0);
 
-    const bothQrs = !!(upiAmountQr && upiStaticQr);
-    const sz = bothQrs ? 22 : 26;
-    const qrTop = y + 8;
+    const qrSz = 30;
+    doc.addImage(upiStaticQr!, 'PNG', cx - qrSz / 2, qrCardY + 8, qrSz, qrSz);
 
-    if (bothQrs) {
-      const ax = cx - sz - 2;
-      const bx = cx + 2;
-      doc.addImage(upiAmountQr!, 'PNG', ax, qrTop, sz, sz);
-      doc.addImage(upiStaticQr!, 'PNG', bx, qrTop, sz, sz);
-      doc.setFont('helvetica', 'bold').setFontSize(5.8).setTextColor(...ACCENT_BLUE);
-      doc.text('EXACT AMOUNT', ax + sz / 2, qrTop + sz + 2.2, { align: 'center' });
-      doc.setTextColor(...MUTED);
-      doc.text('ANY AMOUNT', bx + sz / 2, qrTop + sz + 2.2, { align: 'center' });
-    } else {
-      const qr = (upiAmountQr ?? upiStaticQr)!;
-      doc.addImage(qr, 'PNG', cx - sz / 2, qrTop, sz, sz);
-    }
-
-    // UPI ID at bottom of card
     if (_SHOP.upi_id) {
-      const upiY = y + rowH - 8;
       doc.setFont('helvetica', 'normal').setFontSize(6).setTextColor(...MUTED);
-      doc.text('UPI ID', cx, upiY, { align: 'center' });
-      doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...BRAND);
-      doc.text(_SHOP.upi_id, cx, upiY + 3.5, { align: 'center' });
+      doc.text('UPI', cx, qrCardY + 8 + qrSz + 3, { align: 'center' });
+      doc.setFont('helvetica', 'bold').setFontSize(7.5).setTextColor(...BRAND);
+      doc.text(_SHOP.upi_id, cx, qrCardY + 8 + qrSz + 6.5, { align: 'center' });
     }
   }
 
-  // --- RIGHT CARD: SIGNATURE ---
-  const sx = MARGIN_L + (hasQr ? colW + gap : 0);
-  const sw = hasQr ? colW : CONTENT_W;
-  const scx = sx + sw / 2;
+  // ----- Compact signature (bottom right, after both columns) -----
+  const blockBottom = hasQr
+    ? Math.max(ty, y - 2 + Math.max(ty - y + 4, 48))
+    : ty;
+  const sigY = blockBottom + 10;
+  const sigLineLen = 60;
+  const sigLineX = PAGE_W - MARGIN_R - sigLineLen;
+  const sigCx = sigLineX + sigLineLen / 2;
 
-  doc.setFillColor(250, 252, 254);
-  doc.rect(sx, y, sw, rowH, 'F');
-  doc.setDrawColor(...BORDER).setLineWidth(0.3);
-  doc.rect(sx, y, sw, rowH, 'S');
-  doc.setFillColor(...ACCENT_RED);
-  doc.rect(sx, y, sw, 0.8, 'F');
-
-  // Top "FOR" label
-  doc.setFont('helvetica', 'bold').setFontSize(7).setTextColor(...ACCENT_RED);
-  doc.setCharSpace(0.5);
-  doc.text('FOR', scx, y + 5, { align: 'center' });
-  doc.setCharSpace(0);
-
-  // Shop / authorised_for in middle
-  doc.setFont('helvetica', 'italic').setFontSize(9).setTextColor(...BRAND);
-  doc.text(_SHOP.authorised_for, scx, y + 12, { align: 'center' });
-
-  // Signature line
-  const lineY = y + rowH - 11;
+  doc.setFont('helvetica', 'italic').setFontSize(7.5).setTextColor(...MUTED);
+  doc.text(_SHOP.authorised_for, sigCx, sigY - 1.5, { align: 'center' });
   doc.setDrawColor(180, 180, 180).setLineWidth(0.3);
-  doc.line(sx + 8, lineY, sx + sw - 8, lineY);
-
-  // Caption
-  doc.setFont('helvetica', 'bold').setFontSize(7.5).setTextColor(...MUTED);
-  doc.setCharSpace(0.4);
-  doc.text('AUTHORISED SIGNATORY', scx, lineY + 4, { align: 'center' });
-  doc.setCharSpace(0);
+  doc.line(sigLineX, sigY, PAGE_W - MARGIN_R, sigY);
+  doc.setFont('helvetica', 'bold').setFontSize(7.5).setTextColor(...BRAND);
+  doc.text('Authorised Signatory', sigCx, sigY + 3.5, { align: 'center' });
 }
 
 // ============================================================
@@ -545,34 +510,31 @@ export async function buildQuotationPDF(
     ? opts.logoDataUrl
     : await fetchLogoAsBase64();
 
-  // Build UPI QRs (parallel)
+  // Build static UPI QR (any-amount). One QR is cleaner than two.
   const showQr = _SHOP.upi_show_on_pdf !== false && !!_SHOP.upi_id;
-  const showAmountQr = showQr && _SHOP.upi_show_amount_qr !== false && data.totals.grand > 0;
-  const note = data.header.quote_number ? `Quote ${data.header.quote_number}` : undefined;
-
-  const [upiAmountQr, upiStaticQr] = await Promise.all([
-    showAmountQr
-      ? generateUpiQrDataUrl({
-          upiId: _SHOP.upi_id,
-          payeeName: _SHOP.upi_payee_name || _SHOP.name,
-          amount: data.totals.grand,
-          note,
-        }, 300)
-      : Promise.resolve(null),
-    showQr
-      ? generateUpiQrDataUrl({
-          upiId: _SHOP.upi_id,
-          payeeName: _SHOP.upi_payee_name || _SHOP.name,
-          // no amount = open amount QR
-        }, 300)
-      : Promise.resolve(null),
-  ]);
+  const upiStaticQr = showQr
+    ? await generateUpiQrDataUrl({
+        upiId: _SHOP.upi_id,
+        payeeName: _SHOP.upi_payee_name || _SHOP.name,
+        // no amount = open QR (customer types amount in their UPI app)
+      }, 300)
+    : null;
 
   await drawHeader(doc, logo);
   const afterTitle = drawTitleAndCustomer(doc, data.header);
   const afterTable = drawItemsTable(doc, data.items, afterTitle + 4);
-  const afterTotals = drawTotals(doc, data, afterTable + 2);
-  drawBottomTrio(doc, afterTotals + 4, upiAmountQr, upiStaticQr);
+  let afterTotals = drawTotals(doc, data, afterTable + 2);
+
+  // ----- Reserve room for bottom block + bank strip. If too close to footer,
+  //       add a new page so the closing matter never overlaps anything. -----
+  const RESERVED_FOR_BOTTOM = 75; // mm needed for terms + QR + sig + bank + brand strip
+  const pageH = doc.internal.pageSize.getHeight();
+  if (afterTotals + RESERVED_FOR_BOTTOM > pageH) {
+    doc.addPage();
+    afterTotals = 20; // top margin on new page
+  }
+
+  drawBottomBlock(doc, afterTotals + 4, upiStaticQr);
   drawFooter(doc);
 
   return doc;
