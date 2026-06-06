@@ -146,11 +146,14 @@ async function drawHeader(doc: jsPDF, logoDataUrl: string | null) {
     doc.text(' ' + word2, wordmarkX + word1Width, wordmarkY);
   }
 
-  // Tagline in uppercase with letter-spacing for premium / corporate feel
+  // Tagline line 1: services (uppercase, letter-spaced for corporate feel)
   doc.setFont('helvetica', 'normal').setFontSize(6.5).setTextColor(...MUTED);
   doc.setCharSpace(0.6);
   doc.text(_SHOP.tagline.toUpperCase(), wordmarkX, wordmarkY + 4);
   doc.setCharSpace(0);
+  // Tagline line 2: trust line (italic, slightly muted)
+  doc.setFont('helvetica', 'italic').setFontSize(7).setTextColor(...MUTED);
+  doc.text('Your trusted PC partner in Bhopal', wordmarkX, wordmarkY + 8);
 
   const right = PAGE_W - MARGIN_R;
   doc.setFontSize(8).setTextColor(...MUTED);
@@ -326,91 +329,74 @@ function drawBottomTrio(
   upiAmountQr: string | null,
   upiStaticQr: string | null,
 ) {
-  const y = Math.max(startY, 192);
+  let y = Math.max(startY, 178);
 
-  // Decide column widths based on whether QRs exist
-  const hasQr = !!(upiAmountQr || upiStaticQr);
-  const termsW = hasQr ? CONTENT_W * 0.40 : CONTENT_W * 0.62;
-  const qrW    = hasQr ? CONTENT_W * 0.30 : 0;
-  const sigW   = CONTENT_W - termsW - qrW - (hasQr ? 4 : 0);
-
-  // ===== LEFT: Terms & Conditions =====
+  // ===== ROW 1: Terms & Conditions (FULL WIDTH — no truncation) =====
   doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...BRAND);
   doc.text('TERMS & CONDITIONS', MARGIN_L, y);
 
   doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor(60, 60, 60);
   let ty = y + 4;
   _SHOP.terms.forEach((t, i) => {
-    const lines = doc.splitTextToSize(`${i + 1}.  ${t}`, termsW - 4);
+    const lines = doc.splitTextToSize(`${i + 1}.  ${t}`, CONTENT_W - 4);
     doc.text(lines, MARGIN_L, ty);
     ty += lines.length * 3.2;
   });
 
-  // ===== CENTER: UPI QR Codes =====
+  y = ty + 5; // start row 2 below terms with 5mm gap
+
+  // ===== ROW 2: QR (left) + Signature (right) =====
+  const hasQr = !!(upiAmountQr || upiStaticQr);
+  const qrColW = hasQr ? CONTENT_W * 0.45 : 0;
+  const sigColW = CONTENT_W - qrColW - (hasQr ? 4 : 0);
+
   if (hasQr) {
-    const qrX = MARGIN_L + termsW + 2;
+    const qrX = MARGIN_L;
     const qrTop = y;
 
-    // Section label
     doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...ACCENT_BLUE);
-    doc.text('SCAN TO PAY', qrX + qrW / 2, qrTop, { align: 'center' });
+    doc.text('SCAN TO PAY', qrX + qrColW / 2, qrTop, { align: 'center' });
 
-    // Two QRs side-by-side, OR one centered
     const bothQrs = !!(upiAmountQr && upiStaticQr);
-    const singleSize = 28; // mm
-    const dualSize = 22;   // mm
-    const sz = bothQrs ? dualSize : singleSize;
+    const sz = bothQrs ? 24 : 28;
 
     if (bothQrs) {
-      // Left: Amount QR (preferred)
-      const ax = qrX + qrW / 2 - sz - 1;
+      const ax = qrX + qrColW / 2 - sz - 2;
       doc.addImage(upiAmountQr!, 'PNG', ax, qrTop + 3, sz, sz);
       doc.setFont('helvetica', 'bold').setFontSize(6.5).setTextColor(...ACCENT_BLUE);
       doc.text('PAY EXACT AMOUNT', ax + sz / 2, qrTop + 3 + sz + 2.5, { align: 'center' });
 
-      // Right: Static QR
-      const bx = qrX + qrW / 2 + 1;
+      const bx = qrX + qrColW / 2 + 2;
       doc.addImage(upiStaticQr!, 'PNG', bx, qrTop + 3, sz, sz);
       doc.setFont('helvetica', 'bold').setFontSize(6.5).setTextColor(...MUTED);
       doc.text('PAY ANY AMOUNT', bx + sz / 2, qrTop + 3 + sz + 2.5, { align: 'center' });
     } else {
-      // Single QR centered
       const qr = (upiAmountQr ?? upiStaticQr)!;
-      const xx = qrX + qrW / 2 - sz / 2;
+      const xx = qrX + qrColW / 2 - sz / 2;
       doc.addImage(qr, 'PNG', xx, qrTop + 3, sz, sz);
     }
 
-    // UPI ID below
-    const upiYBottom = qrTop + 3 + (bothQrs ? dualSize + 6 : singleSize + 3);
+    const upiYBottom = qrTop + 3 + (bothQrs ? 24 + 6 : 28 + 3);
     if (_SHOP.upi_id) {
       doc.setFont('helvetica', 'normal').setFontSize(6.5).setTextColor(...MUTED);
-      doc.text('UPI', qrX + qrW / 2, upiYBottom, { align: 'center' });
+      doc.text('UPI', qrX + qrColW / 2, upiYBottom, { align: 'center' });
       doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...BRAND);
-      doc.text(_SHOP.upi_id, qrX + qrW / 2, upiYBottom + 3.5, { align: 'center' });
+      doc.text(_SHOP.upi_id, qrX + qrColW / 2, upiYBottom + 3.5, { align: 'center' });
 
-      // Tiny apps badge
       doc.setFont('helvetica', 'normal').setFontSize(5.5).setTextColor(...MUTED);
-      doc.text('PhonePe · GPay · Paytm · BHIM · Amazon Pay', qrX + qrW / 2, upiYBottom + 7, { align: 'center' });
+      doc.text('PhonePe · GPay · Paytm · BHIM · Amazon Pay', qrX + qrColW / 2, upiYBottom + 7, { align: 'center' });
     }
   }
 
-  // ===== RIGHT: Signature =====
-  const sigX = MARGIN_L + termsW + (hasQr ? qrW + 4 : 0);
-
-  // GST No box
-  doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor(...MUTED);
-  doc.text('GST No.', sigX, y);
-  doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...BRAND);
-  doc.text(_SHOP.gstin, sigX, y + 4);
-
-  // Signature line at bottom of column
-  const sigBottomY = y + 28;
+  // ===== Signature (right) — GST REMOVED (already in header) =====
+  const sigX = MARGIN_L + qrColW + (hasQr ? 4 : 0);
+  const sigBottomY = y + 26;
   doc.setFont('helvetica', 'italic').setFontSize(8).setTextColor(...MUTED);
-  doc.text(_SHOP.authorised_for, sigX + sigW / 2, sigBottomY, { align: 'center' });
+  doc.text(_SHOP.authorised_for, sigX + sigColW / 2, sigBottomY, { align: 'center' });
   doc.setDrawColor(180, 180, 180).setLineWidth(0.3);
-  doc.line(sigX + 2, sigBottomY + 14, sigX + sigW - 2, sigBottomY + 14);
+  doc.line(sigX + 4, sigBottomY + 14, sigX + sigColW - 4, sigBottomY + 14);
   doc.setFont('helvetica', 'bold').setFontSize(8.5).setTextColor(...BRAND);
-  doc.text('Authorised Signatory', sigX + sigW / 2, sigBottomY + 18, { align: 'center' });
+  doc.text('Authorised Signatory', sigX + sigColW / 2, sigBottomY + 18, { align: 'center' });
 }
 
 // ============================================================
@@ -419,20 +405,36 @@ function drawBottomTrio(
 function drawFooter(doc: jsPDF) {
   const pageH = doc.internal.pageSize.getHeight();
 
+  // ===== Bank details highlighted strip (more prominent) =====
   if (_SHOP.bank.name) {
-    doc.setFont('helvetica', 'normal').setFontSize(6.5).setTextColor(...MUTED);
-    const bankLine = [
-      `Bank: ${_SHOP.bank.name}`,
-      _SHOP.bank.branch,
-      _SHOP.bank.account_no && `A/c: ${_SHOP.bank.account_no}`,
-      _SHOP.bank.ifsc && `IFSC: ${_SHOP.bank.ifsc}`,
-    ].filter(Boolean).join(' · ');
-    doc.text(bankLine, PAGE_W / 2, pageH - 14, { align: 'center' });
+    const stripY = pageH - 20;
+    const stripH = 8.5;
+    // Soft blue tint background
+    doc.setFillColor(235, 244, 255);
+    doc.rect(MARGIN_L, stripY, CONTENT_W, stripH, 'F');
+    // Thin accent border on left edge
+    doc.setFillColor(...ACCENT_BLUE);
+    doc.rect(MARGIN_L, stripY, 1, stripH, 'F');
+
+    // Label
+    doc.setFont('helvetica', 'bold').setFontSize(6.5).setTextColor(...ACCENT_BLUE);
+    doc.setCharSpace(0.5);
+    doc.text('BANK DETAILS', MARGIN_L + 3, stripY + 3);
+    doc.setCharSpace(0);
+
+    // Value line — bigger, darker, bold key/value pairs
+    const parts: string[] = [];
+    parts.push(_SHOP.bank.name);
+    if (_SHOP.bank.branch) parts.push(_SHOP.bank.branch);
+    if (_SHOP.bank.account_name) parts.push(`A/c Name: ${_SHOP.bank.account_name}`);
+    if (_SHOP.bank.account_no) parts.push(`A/c No: ${_SHOP.bank.account_no}`);
+    if (_SHOP.bank.ifsc) parts.push(`IFSC: ${_SHOP.bank.ifsc}`);
+
+    doc.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(...BRAND);
+    doc.text(parts.join('  ·  '), MARGIN_L + 3, stripY + 6.5);
   }
 
-  doc.setDrawColor(...BORDER).setLineWidth(0.2);
-  doc.line(MARGIN_L, pageH - 10, PAGE_W - MARGIN_R, pageH - 10);
-
+  // Brand footer strip (at very bottom)
   doc.setFont('helvetica', 'normal').setFontSize(6).setTextColor(150, 150, 150);
   doc.text(_SHOP.brand_footer.join('   ·   '), PAGE_W / 2, pageH - 6, { align: 'center' });
 }
