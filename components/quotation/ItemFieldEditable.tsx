@@ -23,16 +23,14 @@ interface Props {
   placeholder?: string;
   /** Called when user presses Enter on the main input. */
   onEnterNext?: () => void;
-  /** Data attribute set on the main input for external focus targeting. */
-  inputRef?: React.RefObject<HTMLInputElement>;
-  dataField?: string;
-  dataRowId?: string;
+  /** Callback ref so parent can register this input for focus management. */
+  registerRef?: (el: HTMLInputElement | null) => void;
 }
 
 export default function ItemFieldEditable({
   options, value, inventoryId, category,
   onTextChange, onPickStock, placeholder = 'Type item name…',
-  onEnterNext, inputRef, dataField, dataRowId,
+  onEnterNext, registerRef,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -74,9 +72,7 @@ export default function ItemFieldEditable({
     <div ref={wrapRef} className="relative">
       <div className="relative">
         <input
-          ref={inputRef}
-          data-field={dataField}
-          data-row-id={dataRowId}
+          ref={registerRef}
           type="text"
           value={value}
           onChange={(e) => onTextChange(e.target.value)}

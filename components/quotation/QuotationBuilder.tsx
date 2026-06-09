@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Sparkles, Save, Lock, Unlock, Plus, Trash2,
@@ -325,37 +325,56 @@ export default function QuotationBuilder({ loadId }: Props) {
   const resetToDefaultSlots = () => setRows(DEFAULT_ROWS);
 
   /**
-   * Move keyboard focus to the next logical field within a row, or to the
-   * first field of the next row. Used to make Enter behave like Tab so the
-   * shop owner can fly through data entry without touching the mouse.
+   * Ref-based focus management for Enter-to-next-field navigation.
+   * Each row input registers its element here under key = `${rowId}:${field}`.
+   * focusField(rowId, field) finds the registered element and focuses + selects it.
    *
-   * Field order: item → quantity → unit_price → amount → (next row's item)
+   * Why refs instead of DOM querySelector? React re-renders can lose focus mid-transition,
+   * and DOM queries can race with React commits. refs + requestAnimationFrame is bulletproof.
+   */
+  const fieldRefs = useRef<Map<string, HTMLInputElement | null>>(new Map());
+
+  const registerFieldRef = (rowId: string, field: string) => (el: HTMLInputElement | null) => {
+    const key = `${rowId}:${field}`;
+    if (el) fieldRefs.current.set(key, el);
+    else fieldRefs.current.delete(key);
+  };
+
+  /** Field order within a row. */
+  const FIELD_ORDER: Array<'item' | 'quantity' | 'unit_price' | 'amount'> = ['item', 'quantity', 'unit_price', 'amount'];
+
+  /**
+   * Move focus to the next field. Order: item → qty → rate → amount → next row's item.
+   * Wrapped in requestAnimationFrame so any React re-render from the prior input
+   * finishes before we try to focus (otherwise focus can be stolen by re-renders).
    */
   const focusNextField = (rowId: string, currentField: 'item' | 'quantity' | 'unit_price' | 'amount') => {
-    const order: Array<'item' | 'quantity' | 'unit_price' | 'amount'> = ['item', 'quantity', 'unit_price', 'amount'];
-    const idx = order.indexOf(currentField);
-    const nextField = order[idx + 1];
+    const idx = FIELD_ORDER.indexOf(currentField);
+    const nextField = FIELD_ORDER[idx + 1];
 
-    if (nextField) {
-      // Same row, next column
-      const el = document.querySelector<HTMLInputElement>(
-        `input[data-row-id="${rowId}"][data-field="${nextField}"]`,
-      );
-      el?.focus();
-      el?.select?.();
-      return;
-    }
-    // Past the last column → jump to next row's item field (if exists)
-    const currentRowIdx = rows.findIndex((r) => r.id === rowId);
-    const nextRow = rows[currentRowIdx + 1];
-    if (nextRow) {
-      const el = document.querySelector<HTMLInputElement>(
-        `input[data-row-id="${nextRow.id}"][data-field="item"]`,
-      );
-      el?.focus();
-      el?.select?.();
-    }
-    // If no next row, just leave focus where it is. User can press Tab manually.
+    const tryFocus = (key: string) => {
+      const el = fieldRefs.current.get(key);
+      if (el) {
+        el.focus();
+        // Number inputs: select content so typing replaces it (spreadsheet feel)
+        try { el.select(); } catch { /* some browsers throw on number inputs */ }
+        return true;
+      }
+      return false;
+    };
+
+    requestAnimationFrame(() => {
+      if (nextField) {
+        if (tryFocus(`${rowId}:${nextField}`)) return;
+      }
+      // No next field in row → next row's item
+      const currentRowIdx = rows.findIndex((r) => r.id === rowId);
+      const nextRow = rows[currentRowIdx + 1];
+      if (nextRow) {
+        tryFocus(`${nextRow.id}:item`);
+      }
+      // No next row → leave focus alone.
+    });
   };
 
   // ----- AI suggestion -----
@@ -799,8 +818,7 @@ export default function QuotationBuilder({ loadId }: Props) {
                         onTextChange={(text) => onItemTextChange(row.id!, text)}
                         onPickStock={(opt) => onPickStock(row.id!, opt)}
                         onEnterNext={() => focusNextField(row.id!, 'item')}
-                        dataField="item"
-                        dataRowId={row.id!}
+                        registerRef={registerFieldRef(row.id!, 'item')}
                       />
                       {row.ai_reason && (
                         <div className="text-[10px] text-dc-blue/90 mt-1 italic flex items-center gap-1">
@@ -810,14 +828,14 @@ export default function QuotationBuilder({ loadId }: Props) {
                     </td>
                     <td className="px-3 py-2">
                       <input type="number" min={0} value={row.quantity}
-                        data-field="quantity" data-row-id={row.id!}
+                        ref={registerFieldRef(row.id!, 'quantity')}
                         onChange={(e) => updateRow(row.id!, { quantity: parseInt(e.target.value) || 0 })}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusNextField(row.id!, 'quantity'); } }}
                         className="input w-full h-8 text-right tabular-nums px-2 text-sm" />
                     </td>
                     <td className="px-3 py-2">
                       <input type="number" min={0} step="0.01" value={row.unit_price}
-                        data-field="unit_price" data-row-id={row.id!}
+                        ref={registerFieldRef(row.id!, 'unit_price')}
                         onChange={(e) => updateRow(row.id!, { unit_price: parseFloat(e.target.value) || 0 })}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusNextField(row.id!, 'unit_price'); } }}
                         className="input w-full h-8 text-right tabular-nums px-2 text-sm"
@@ -825,7 +843,7 @@ export default function QuotationBuilder({ loadId }: Props) {
                     </td>
                     <td className="px-3 py-2">
                       <input type="number" min={0} step="0.01" value={row.amount}
-                        data-field="amount" data-row-id={row.id!}
+                        ref={registerFieldRef(row.id!, 'amount')}
                         onChange={(e) => updateRowAmount(row.id!, parseFloat(e.target.value) || 0)}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusNextField(row.id!, 'amount'); } }}
                         className="input w-full h-8 text-right tabular-nums px-2 text-sm font-medium font-mono"

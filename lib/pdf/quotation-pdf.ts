@@ -259,7 +259,7 @@ ${r.description}` : r.item_name,
     bodyStyles: { lineWidth: { bottom: 0.15 }, lineColor: HAIRLINE },
     columnStyles: {
       0: { cellWidth: 8,  halign: 'center', textColor: MUTED, fontSize: 8 },
-      1: { cellWidth: 24, fontStyle: 'bold' },
+      1: { cellWidth: 32, fontStyle: 'bold' },
       2: { cellWidth: 'auto' },
       3: { cellWidth: 12, halign: 'center' },
       4: { cellWidth: 22, halign: 'right' },
