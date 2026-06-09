@@ -21,11 +21,18 @@ interface Props {
   onTextChange: (newName: string) => void;
   onPickStock: (option: StockOption | null) => void;
   placeholder?: string;
+  /** Called when user presses Enter on the main input. */
+  onEnterNext?: () => void;
+  /** Data attribute set on the main input for external focus targeting. */
+  inputRef?: React.RefObject<HTMLInputElement>;
+  dataField?: string;
+  dataRowId?: string;
 }
 
 export default function ItemFieldEditable({
   options, value, inventoryId, category,
   onTextChange, onPickStock, placeholder = 'Type item name…',
+  onEnterNext, inputRef, dataField, dataRowId,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -67,9 +74,25 @@ export default function ItemFieldEditable({
     <div ref={wrapRef} className="relative">
       <div className="relative">
         <input
+          ref={inputRef}
+          data-field={dataField}
+          data-row-id={dataRowId}
           type="text"
           value={value}
           onChange={(e) => onTextChange(e.target.value)}
+          onKeyDown={(e) => {
+            // If picker dropdown is open and Enter is pressed,
+            // pick the first match instead of advancing focus.
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              if (open && filtered.length > 0) {
+                onPickStock(filtered[0]);
+                setOpen(false);
+                setQuery('');
+              }
+              onEnterNext?.();
+            }
+          }}
           placeholder={placeholder}
           className="input w-full pr-20 h-9"
         />

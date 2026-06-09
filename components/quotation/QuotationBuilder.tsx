@@ -324,6 +324,40 @@ export default function QuotationBuilder({ loadId }: Props) {
 
   const resetToDefaultSlots = () => setRows(DEFAULT_ROWS);
 
+  /**
+   * Move keyboard focus to the next logical field within a row, or to the
+   * first field of the next row. Used to make Enter behave like Tab so the
+   * shop owner can fly through data entry without touching the mouse.
+   *
+   * Field order: item → quantity → unit_price → amount → (next row's item)
+   */
+  const focusNextField = (rowId: string, currentField: 'item' | 'quantity' | 'unit_price' | 'amount') => {
+    const order: Array<'item' | 'quantity' | 'unit_price' | 'amount'> = ['item', 'quantity', 'unit_price', 'amount'];
+    const idx = order.indexOf(currentField);
+    const nextField = order[idx + 1];
+
+    if (nextField) {
+      // Same row, next column
+      const el = document.querySelector<HTMLInputElement>(
+        `input[data-row-id="${rowId}"][data-field="${nextField}"]`,
+      );
+      el?.focus();
+      el?.select?.();
+      return;
+    }
+    // Past the last column → jump to next row's item field (if exists)
+    const currentRowIdx = rows.findIndex((r) => r.id === rowId);
+    const nextRow = rows[currentRowIdx + 1];
+    if (nextRow) {
+      const el = document.querySelector<HTMLInputElement>(
+        `input[data-row-id="${nextRow.id}"][data-field="item"]`,
+      );
+      el?.focus();
+      el?.select?.();
+    }
+    // If no next row, just leave focus where it is. User can press Tab manually.
+  };
+
   // ----- AI suggestion -----
   const runAI = async () => {
     setAiLoading(true);
@@ -764,6 +798,9 @@ export default function QuotationBuilder({ loadId }: Props) {
                         category={row.slot}
                         onTextChange={(text) => onItemTextChange(row.id!, text)}
                         onPickStock={(opt) => onPickStock(row.id!, opt)}
+                        onEnterNext={() => focusNextField(row.id!, 'item')}
+                        dataField="item"
+                        dataRowId={row.id!}
                       />
                       {row.ai_reason && (
                         <div className="text-[10px] text-dc-blue/90 mt-1 italic flex items-center gap-1">
@@ -773,18 +810,24 @@ export default function QuotationBuilder({ loadId }: Props) {
                     </td>
                     <td className="px-3 py-2">
                       <input type="number" min={0} value={row.quantity}
+                        data-field="quantity" data-row-id={row.id!}
                         onChange={(e) => updateRow(row.id!, { quantity: parseInt(e.target.value) || 0 })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusNextField(row.id!, 'quantity'); } }}
                         className="input w-full h-8 text-right tabular-nums px-2 text-sm" />
                     </td>
                     <td className="px-3 py-2">
                       <input type="number" min={0} step="0.01" value={row.unit_price}
+                        data-field="unit_price" data-row-id={row.id!}
                         onChange={(e) => updateRow(row.id!, { unit_price: parseFloat(e.target.value) || 0 })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusNextField(row.id!, 'unit_price'); } }}
                         className="input w-full h-8 text-right tabular-nums px-2 text-sm"
                         title="Rate. Editing this auto-updates Amount." />
                     </td>
                     <td className="px-3 py-2">
                       <input type="number" min={0} step="0.01" value={row.amount}
+                        data-field="amount" data-row-id={row.id!}
                         onChange={(e) => updateRowAmount(row.id!, parseFloat(e.target.value) || 0)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusNextField(row.id!, 'amount'); } }}
                         className="input w-full h-8 text-right tabular-nums px-2 text-sm font-medium font-mono"
                         title="Amount. Editing this back-solves the Rate." />
                     </td>
