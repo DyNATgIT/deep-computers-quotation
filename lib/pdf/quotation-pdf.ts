@@ -54,6 +54,7 @@ interface PdfHeader {
   sgst_pct: number;
   discount: number;
   gst_mode?: 'inclusive' | 'exclusive';
+  show_gst_breakdown?: boolean;          // default true; if false, hide Subtotal/CGST/SGST and show only Grand Total
   valid_until?: string | null;
   notes?: string;
   created_at?: string;
@@ -277,6 +278,7 @@ ${r.description}` : r.item_name,
 function drawTotals(doc: jsPDF, data: PdfData, startY: number): number {
   const { totals, header } = data;
   const isInclusive = header.gst_mode === 'inclusive';
+  const showBreakdown = header.show_gst_breakdown !== false; // default true (backwards-compat)
 
   let y = startY;
   const totalsX = PAGE_W - MARGIN_R - 70;
@@ -291,22 +293,29 @@ function drawTotals(doc: jsPDF, data: PdfData, startY: number): number {
     y += rowH;
   };
 
-  if (isInclusive) {
-    drawTotalRow('Gross (incl. GST)', fmtINR(totals.subtotal + totals.cgst + totals.sgst));
-    if (header.discount > 0) drawTotalRow('Discount', '\u2212 ' + fmtINR(header.discount));
-    drawTotalRow('Taxable value', fmtINR(totals.subtotal));
-    drawTotalRow(`CGST (${header.cgst_pct}%) incl.`, fmtINR(totals.cgst));
-    drawTotalRow(`SGST (${header.sgst_pct}%) incl.`, fmtINR(totals.sgst));
-  } else {
-    drawTotalRow('Subtotal', fmtINR(totals.subtotal));
-    if (header.discount > 0) drawTotalRow('Discount', '\u2212 ' + fmtINR(header.discount));
-    drawTotalRow(`CGST (${header.cgst_pct}%)`, fmtINR(totals.cgst));
-    drawTotalRow(`SGST (${header.sgst_pct}%)`, fmtINR(totals.sgst));
+  if (showBreakdown) {
+    if (isInclusive) {
+      drawTotalRow('Gross (incl. GST)', fmtINR(totals.subtotal + totals.cgst + totals.sgst), true);
+      if (header.discount > 0) drawTotalRow('Discount', '\u2212 ' + fmtINR(header.discount));
+      drawTotalRow('Taxable value', fmtINR(totals.subtotal), true);
+      drawTotalRow(`CGST (${header.cgst_pct}%) incl.`, fmtINR(totals.cgst));
+      drawTotalRow(`SGST (${header.sgst_pct}%) incl.`, fmtINR(totals.sgst));
+    } else {
+      drawTotalRow('Subtotal', fmtINR(totals.subtotal), true);
+      if (header.discount > 0) drawTotalRow('Discount', '\u2212 ' + fmtINR(header.discount));
+      drawTotalRow(`CGST (${header.cgst_pct}%)`, fmtINR(totals.cgst));
+      drawTotalRow(`SGST (${header.sgst_pct}%)`, fmtINR(totals.sgst));
+    }
+  } else if (header.discount > 0) {
+    // Even when GST is hidden, show discount if applied — customer needs to see why total differs
+    drawTotalRow('Discount', '\u2212 ' + fmtINR(header.discount));
   }
 
-  doc.setDrawColor(...BORDER).setLineWidth(0.4);
-  doc.line(totalsX, y - 2, PAGE_W - MARGIN_R, y - 2);
-  y += 1;
+  if (showBreakdown || header.discount > 0) {
+    doc.setDrawColor(...BORDER).setLineWidth(0.4);
+    doc.line(totalsX, y - 2, PAGE_W - MARGIN_R, y - 2);
+    y += 1;
+  }
 
   drawTotalRow('GRAND TOTAL', 'Rs. ' + fmtINR(totals.grand), true, true);
 

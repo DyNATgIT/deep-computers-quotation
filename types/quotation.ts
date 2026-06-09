@@ -40,6 +40,7 @@ export interface QuotationHeader {
   sgst_pct: number;
   discount: number;
   gst_mode: GstMode;                     // 'exclusive' = add GST on top; 'inclusive' = prices already contain GST
+  show_gst_breakdown: boolean;           // if false, PDF shows only Grand Total (hides Subtotal/CGST/SGST)
   quote_date?: string;                   // YYYY-MM-DD; editable for drafts/sent, frozen on Convert to Sale
 }
 

@@ -65,6 +65,7 @@ const DEFAULT_HEADER: QuotationHeader = {
   sgst_pct: 9,
   discount: 0,
   gst_mode: 'exclusive',
+  show_gst_breakdown: true,
   quote_date: undefined,  // set to todayISO() in initial state
 };
 
@@ -141,6 +142,7 @@ export default function QuotationBuilder({ loadId }: Props) {
           sgst_pct: Number(json.header.sgst_pct),
           discount: Number(json.header.discount),
           gst_mode: (json.header.gst_mode as GstMode) ?? 'exclusive',
+          show_gst_breakdown: json.header.show_gst_breakdown ?? true,
           quote_date: json.header.quote_date ?? (json.header.created_at ? String(json.header.created_at).slice(0, 10) : todayISO()),
         });
         setRows(
@@ -201,6 +203,7 @@ export default function QuotationBuilder({ loadId }: Props) {
       sgst_pct: header.sgst_pct,
       discount: header.discount,
       gst_mode: header.gst_mode,
+      show_gst_breakdown: header.show_gst_breakdown,
       valid_until: header.valid_until ?? null,
       notes: header.notes,
       // PDF uses the user-picked quote_date if set, else today
@@ -901,6 +904,34 @@ export default function QuotationBuilder({ loadId }: Props) {
                   )}>
                   <div className="font-semibold">GST included</div>
                   <div className="text-[10px] opacity-70 mt-0.5">Prices already contain GST</div>
+                </button>
+              </div>
+            </div>
+
+            <div className="mb-3">
+              <label className="label">Show GST on PDF</label>
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                <button type="button"
+                  onClick={() => setHeader({ ...header, show_gst_breakdown: true })}
+                  className={clsx(
+                    'rounded-xl border px-3 py-2.5 text-sm text-left transition-all',
+                    header.show_gst_breakdown
+                      ? 'border-dc-blue/30 bg-dc-blue-soft text-dc-blue shadow-[0_0_0_3px_rgba(30,136,229,0.10)]'
+                      : 'border-line bg-canvas-subtle hover:bg-canvas-muted text-ink-muted'
+                  )}>
+                  <div className="font-semibold">Show breakdown</div>
+                  <div className="text-[10px] opacity-70 mt-0.5">Subtotal · CGST · SGST · Total</div>
+                </button>
+                <button type="button"
+                  onClick={() => setHeader({ ...header, show_gst_breakdown: false })}
+                  className={clsx(
+                    'rounded-xl border px-3 py-2.5 text-sm text-left transition-all',
+                    !header.show_gst_breakdown
+                      ? 'border-dc-purple/30 bg-dc-purple-soft text-dc-blue shadow-[0_0_0_3px_rgba(126,87,194,0.10)]'
+                      : 'border-line bg-canvas-subtle hover:bg-canvas-muted text-ink-muted'
+                  )}>
+                  <div className="font-semibold">Hide GST</div>
+                  <div className="text-[10px] opacity-70 mt-0.5">Only Grand Total on PDF</div>
                 </button>
               </div>
             </div>

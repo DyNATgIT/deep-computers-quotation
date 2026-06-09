@@ -52,6 +52,7 @@ const SaveSchema = z.object({
     sgst_pct: z.number().min(0).max(100).default(9),
     discount: z.number().nonnegative().default(0),
     gst_mode: z.enum(['inclusive', 'exclusive']).default('exclusive'),
+    show_gst_breakdown: z.boolean().default(true),
   }),
   items: z.array(ItemSchema).min(1).max(50),
 });
