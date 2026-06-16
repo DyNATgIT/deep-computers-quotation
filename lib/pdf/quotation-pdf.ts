@@ -131,20 +131,53 @@ async function drawHeader(doc: jsPDF, logoDataUrl: string | null) {
     drawLogoMonogram(doc, MARGIN_L, 12, 22);
   }
 
-  // Two-tone serif wordmark: split shop name on first space.
-  // Word 1 ("Deep") in blue serif bold, Word 2 ("Computers") in red serif bold-italic.
-  const nameParts = _SHOP.name.trim().split(/\s+/);
-  const word1 = nameParts[0] ?? _SHOP.name;
-  const word2 = nameParts.slice(1).join(' ');
+  // Two-tone serif wordmark.
+  // Split rule: if the firm name contains " & ", split there (e.g. "Deep Computers" + "& Peripherals").
+  //             otherwise split on the first space (e.g. "Deep" + "Computers").
+  // First part = blue Times Bold. Second part = red Times Bold-Italic.
+  // Auto-shrinks font size down from 22pt so the wordmark never overlaps the right-side address block.
+  const name = _SHOP.name.trim();
+  let word1: string;
+  let word2: string;
+  const ampIdx = name.indexOf(' & ');
+  if (ampIdx > 0) {
+    word1 = name.slice(0, ampIdx);
+    word2 = name.slice(ampIdx + 1); // keeps the leading space before '&'
+  } else {
+    const parts = name.split(/\s+/);
+    word1 = parts[0] ?? name;
+    word2 = parts.slice(1).join(' ');
+  }
   const wordmarkY = 22;
   const wordmarkX = MARGIN_L + 26;
 
-  doc.setFont('times', 'bold').setFontSize(22).setTextColor(...ACCENT_BLUE);
+  // Available horizontal width for the wordmark:
+  // from wordmarkX up to where the right-side address column begins (~75mm wide).
+  const RIGHT_COL_MIN_WIDTH = 75;
+  const maxWordmarkW = PAGE_W - MARGIN_R - wordmarkX - RIGHT_COL_MIN_WIDTH;
+
+  // Pick the largest font size from 22 → 11 that fits the full "word1 + space + word2".
+  let fontSize = 22;
+  doc.setFont('times', 'bold').setFontSize(fontSize);
+  const measure = () => {
+    doc.setFont('times', 'bold').setFontSize(fontSize);
+    const w1w = doc.getTextWidth(word1);
+    doc.setFont('times', 'bolditalic').setFontSize(fontSize);
+    const w2w = word2 ? doc.getTextWidth((word2.startsWith(' ') ? '' : ' ') + word2) : 0;
+    return w1w + w2w;
+  };
+  while (measure() > maxWordmarkW && fontSize > 11) {
+    fontSize -= 0.5;
+  }
+
+  // Render with the chosen size
+  doc.setFont('times', 'bold').setFontSize(fontSize).setTextColor(...ACCENT_BLUE);
   doc.text(word1, wordmarkX, wordmarkY);
   if (word2) {
     const word1Width = doc.getTextWidth(word1);
-    doc.setFont('times', 'bolditalic').setTextColor(...ACCENT_RED);
-    doc.text(' ' + word2, wordmarkX + word1Width, wordmarkY);
+    doc.setFont('times', 'bolditalic').setFontSize(fontSize).setTextColor(...ACCENT_RED);
+    const sep = word2.startsWith(' ') ? '' : ' ';
+    doc.text(sep + word2, wordmarkX + word1Width, wordmarkY);
   }
 
   // Tagline line 1: services (uppercase, letter-spaced for corporate feel)
