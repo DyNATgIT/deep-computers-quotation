@@ -53,6 +53,7 @@ const SaveSchema = z.object({
     discount: z.number().nonnegative().default(0),
     gst_mode: z.enum(['inclusive', 'exclusive']).default('exclusive'),
     show_gst_breakdown: z.boolean().default(true),
+    pdf_profile_key: z.string().min(1).max(20).optional().nullable(),
   }),
   items: z.array(ItemSchema).min(1).max(50),
 });

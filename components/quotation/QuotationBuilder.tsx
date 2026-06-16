@@ -19,7 +19,7 @@ import CustomerAutocomplete from './CustomerAutocomplete';
 import { openWhatsApp } from '@/lib/whatsapp';
 import { numberToWordsIN } from '@/lib/number-to-words-in';
 import { downloadQuotationPDF, printQuotationPDF, previewBlobUrl } from '@/lib/pdf/quotation-pdf';
-import { loadShopSettings, type ShopSettings } from '@/lib/pdf/load-shop';
+import { loadShopSettings, loadPdfProfile, listPdfProfiles, type ShopSettings, type PdfProfileSummary } from '@/lib/pdf/load-shop';
 
 // Default ordering for the 14 standard slots in the printed quotation
 const DEFAULT_SLOTS: Slot[] = [
@@ -66,6 +66,7 @@ const DEFAULT_HEADER: QuotationHeader = {
   discount: 0,
   gst_mode: 'exclusive',
   show_gst_breakdown: true,
+  pdf_profile_key: null,
   quote_date: undefined,  // set to todayISO() in initial state
 };
 
@@ -91,6 +92,7 @@ export default function QuotationBuilder({ loadId }: Props) {
   const [savedId, setSavedId] = useState<string | undefined>(loadId);
   const [aiMeta, setAiMeta] = useState<{ model: string; ms: number } | null>(null);
   const [shop, setShop] = useState<ShopSettings | undefined>(undefined);
+  const [profiles, setProfiles] = useState<PdfProfileSummary[]>([]);
 
   // ----- load inventory once -----
   useEffect(() => {
@@ -102,10 +104,37 @@ export default function QuotationBuilder({ loadId }: Props) {
         .select('id, item_name, category, brand, price, quantity')
         .order('item_name', { ascending: true });
       if (!cancelled) setInventory((data ?? []) as StockOption[]);
-      const s = await loadShopSettings(supabase);
+      const s = await loadPdfProfile(supabase, header.pdf_profile_key);
       if (!cancelled) setShop(s);
     })();
     return () => { cancelled = true; };
+    // header.pdf_profile_key intentionally not in deps — shop reload is handled by separate effect below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [header.pdf_profile_key]);
+
+  // Load list of PDF profiles once, and pick a device default for brand-new quotes.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const supabase = createClient();
+      const list = await listPdfProfiles(supabase);
+      if (cancelled) return;
+      setProfiles(list);
+      // If this is a brand-new quote (no loadId, no pdf_profile_key yet),
+      // pick the device default from localStorage, falling back to the DB default.
+      if (!loadId && !header.pdf_profile_key && list.length > 0) {
+        let chosen: string | null = null;
+        try {
+          chosen = typeof window !== 'undefined' ? localStorage.getItem('dc:pdf-profile-default') : null;
+        } catch { /* localStorage blocked */ }
+        if (!chosen || !list.find((p) => p.key === chosen)) {
+          chosen = list.find((p) => p.is_default)?.key ?? list[0].key;
+        }
+        setHeader((h) => ({ ...h, pdf_profile_key: chosen }));
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ----- load existing quotation if loadId -----
@@ -143,6 +172,7 @@ export default function QuotationBuilder({ loadId }: Props) {
           discount: Number(json.header.discount),
           gst_mode: (json.header.gst_mode as GstMode) ?? 'exclusive',
           show_gst_breakdown: json.header.show_gst_breakdown ?? true,
+          pdf_profile_key: json.header.pdf_profile_key ?? null,
           quote_date: json.header.quote_date ?? (json.header.created_at ? String(json.header.created_at).slice(0, 10) : todayISO()),
         });
         setRows(
@@ -204,6 +234,7 @@ export default function QuotationBuilder({ loadId }: Props) {
       discount: header.discount,
       gst_mode: header.gst_mode,
       show_gst_breakdown: header.show_gst_breakdown,
+      pdf_profile_key: header.pdf_profile_key,
       valid_until: header.valid_until ?? null,
       notes: header.notes,
       // PDF uses the user-picked quote_date if set, else today
@@ -935,6 +966,39 @@ export default function QuotationBuilder({ loadId }: Props) {
                 </button>
               </div>
             </div>
+
+            {profiles.length > 1 && (
+              <div className="mb-3">
+                <label className="label flex items-center justify-between">
+                  <span>Print PDF as</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!header.pdf_profile_key) return;
+                      try { localStorage.setItem('dc:pdf-profile-default', header.pdf_profile_key); } catch { /* ignore */ }
+                      setSuccess(`This device will default to ${profiles.find((p) => p.key === header.pdf_profile_key)?.display_name ?? header.pdf_profile_key} for new quotes.`);
+                      setTimeout(() => setSuccess(null), 3000);
+                    }}
+                    className="text-[10px] text-ink-muted hover:text-dc-blue transition-colors underline"
+                    title="Remember this firm as the default on THIS device"
+                  >
+                    Set as device default
+                  </button>
+                </label>
+                <select
+                  value={header.pdf_profile_key ?? ''}
+                  onChange={(e) => setHeader({ ...header, pdf_profile_key: e.target.value || null })}
+                  className="input w-full mt-1.5 h-10"
+                >
+                  {profiles.map((p) => (
+                    <option key={p.key} value={p.key}>{p.display_name}</option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-ink-faint mt-1">
+                  Only affects the printed PDF (firm name, address, bank, GSTIN, UPI). Inventory + totals stay the same.
+                </p>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <Field label="Discount (₹)" type="number" value={String(header.discount)}

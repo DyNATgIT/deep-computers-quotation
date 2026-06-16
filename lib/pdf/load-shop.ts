@@ -56,3 +56,83 @@ export async function loadShopSettings(
     return DEFAULT_SHOP as ShopSettings;
   }
 }
+
+// ============================================================
+// PDF Profiles — multi-firm support
+// ============================================================
+
+export interface PdfProfileSummary {
+  key: string;
+  display_name: string;
+  is_default: boolean;
+}
+
+/** List all available PDF profiles (for the dropdown in QuotationBuilder). */
+export async function listPdfProfiles(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+): Promise<PdfProfileSummary[]> {
+  try {
+    const { data, error } = await supabase
+      .from('pdf_profiles')
+      .select('key, display_name, is_default')
+      .order('display_order', { ascending: true });
+    if (error || !data) return [];
+    return data;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Load a specific PDF profile by key (e.g. 'dc' or 'dcp') and return it
+ * in the same ShopSettings shape that buildQuotationPDF expects.
+ * Falls back to loadShopSettings() if the profile doesn't exist.
+ */
+export async function loadPdfProfile(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  profileKey: string | null | undefined,
+): Promise<ShopSettings> {
+  // No key → use the legacy shop_settings (backwards compat)
+  if (!profileKey) return loadShopSettings(supabase);
+
+  try {
+    const { data, error } = await supabase
+      .from('pdf_profiles')
+      .select('*')
+      .eq('key', profileKey)
+      .maybeSingle();
+    if (error || !data) return loadShopSettings(supabase);
+
+    // Map pdf_profiles row → ShopSettings shape
+    return {
+      name: data.firm_name || DEFAULT_SHOP.name,
+      tagline: data.tagline || DEFAULT_SHOP.tagline,
+      address: [data.address_line1 ?? '', data.address_line2 ?? ''].filter(Boolean),
+      phone: data.phone ?? '',
+      mobile: data.mobile ?? '',
+      email: data.email ?? '',
+      gstin: data.gstin ?? '',
+      hsn_default: DEFAULT_SHOP.hsn_default,
+      bank: {
+        name: data.bank_name ?? '',
+        branch: data.bank_branch ?? '',
+        account_name: data.bank_account_name || data.firm_name || DEFAULT_SHOP.name,
+        account_no: data.bank_account_no ?? '',
+        ifsc: data.bank_ifsc ?? '',
+      },
+      authorised_for: data.authorised_for || `for ${data.firm_name || DEFAULT_SHOP.name}`,
+      brand_footer: DEFAULT_SHOP.brand_footer,
+      terms: DEFAULT_SHOP.terms,
+      default_cgst_pct: 9,
+      default_sgst_pct: 9,
+      upi_id: data.upi_id ?? '',
+      upi_payee_name: data.upi_payee_name || data.firm_name || DEFAULT_SHOP.name,
+      upi_show_on_pdf: data.upi_show_on_pdf ?? true,
+      upi_show_amount_qr: true,
+    };
+  } catch {
+    return loadShopSettings(supabase);
+  }
+}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Save, AlertTriangle, CheckCircle2, Plus, X } from 'lucide-react';
 import NotificationToggle from '@/components/NotificationToggle';
+import PdfProfilesEditor from '@/components/settings/PdfProfilesEditor';
 
 interface Settings {
   shop_name: string;
@@ -133,6 +134,8 @@ export default function SettingsPage() {
       <div>
         <h2 className="section-heading mb-4">Notifications</h2>
         <NotificationToggle />
+
+        <PdfProfilesEditor />
       </div>
 
       <Section title="Shop Identity">

@@ -41,6 +41,7 @@ export interface QuotationHeader {
   discount: number;
   gst_mode: GstMode;                     // 'exclusive' = add GST on top; 'inclusive' = prices already contain GST
   show_gst_breakdown: boolean;           // if false, PDF shows only Grand Total (hides Subtotal/CGST/SGST)
+  pdf_profile_key: string | null;        // which firm identity to print under ('dc', 'dcp', ...). Null = use device default.
   quote_date?: string;                   // YYYY-MM-DD; editable for drafts/sent, frozen on Convert to Sale
 }
 
