@@ -472,29 +472,52 @@ function drawFooter(doc: jsPDF) {
     if (_SHOP.bank.ifsc)         cols.push({ label: 'IFSC',         value: _SHOP.bank.ifsc,         flex: 1.0 });
 
     if (cols.length > 0) {
-      // After "BANK DETAILS" title there is some space; distribute cols across remaining width by flex weight
+      // After "BANK DETAILS" title there is some space; distribute cols across remaining width.
       const titleEndX = MARGIN_L + 30;
       const gridX = titleEndX;
       const gridW = CONTENT_W - (titleEndX - MARGIN_L) - 2;
-      const totalFlex = cols.reduce((s, c) => s + c.flex, 0);
+
+      // ----- Content-aware width allocation -----
+      // Measure each value's natural width at the target font (8pt) and proportion the columns to actual need.
+      // Combine with a 'flex' floor so short columns don't collapse to nothing.
+      doc.setFont('helvetica', 'bold').setFontSize(8);
+      const measured = cols.map((c) => ({
+        ...c,
+        naturalW: doc.getTextWidth(c.value) + 6, // +6 padding for label start + breathing room
+      }));
+      const MIN_COL_W = 18; // mm; below this a column gets cramped
+      const totalNatural = measured.reduce((s, c) => s + Math.max(c.naturalW, MIN_COL_W * c.flex), 0);
 
       let cx = gridX;
-      cols.forEach((c, i) => {
-        const colW = (c.flex / totalFlex) * gridW;
+      measured.forEach((c, i) => {
+        // Each column gets its natural share of the available grid
+        const proportional = (Math.max(c.naturalW, MIN_COL_W * c.flex) / totalNatural) * gridW;
+        const colW = proportional;
+
         // Label
         doc.setFont('helvetica', 'bold').setFontSize(5.5).setTextColor(...MUTED);
         doc.setCharSpace(0.4);
         doc.text(c.label, cx, cardY + 4);
         doc.setCharSpace(0);
-        // Value (auto-shrink font if it overflows column)
+
+        // Value — shrink font aggressively to fit, with truncation as last resort
         let valueFont = 8;
         doc.setFont('helvetica', 'bold').setTextColor(...BRAND);
         doc.setFontSize(valueFont);
-        while (doc.getTextWidth(c.value) > colW - 2 && valueFont > 6) {
+        const maxValueW = colW - 2;
+        while (doc.getTextWidth(c.value) > maxValueW && valueFont > 5) {
           valueFont -= 0.5;
           doc.setFontSize(valueFont);
         }
-        doc.text(c.value, cx, cardY + 9);
+        // If still too wide even at 5pt, truncate with ellipsis (prevents overlap into next column)
+        let displayValue = c.value;
+        if (doc.getTextWidth(displayValue) > maxValueW) {
+          while (displayValue.length > 3 && doc.getTextWidth(displayValue + '…') > maxValueW) {
+            displayValue = displayValue.slice(0, -1);
+          }
+          displayValue = displayValue + '…';
+        }
+        doc.text(displayValue, cx, cardY + 9);
 
         // Vertical separator
         if (i < cols.length - 1) {
