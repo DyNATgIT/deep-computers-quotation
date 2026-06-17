@@ -30,6 +30,7 @@ interface Settings {
   upi_payee_name: string;
   upi_show_on_pdf: boolean;
   upi_show_amount_qr: boolean;
+  customer_label: string;
 }
 
 const EMPTY: Settings = {
@@ -40,6 +41,7 @@ const EMPTY: Settings = {
   default_cgst_pct: 9, default_sgst_pct: 9,
   upi_id: '', upi_payee_name: '',
   upi_show_on_pdf: true, upi_show_amount_qr: true,
+  customer_label: 'BILLED TO',
 };
 
 export default function SettingsPage() {
@@ -235,6 +237,8 @@ export default function SettingsPage() {
               onChange={(v) => update('default_sgst_pct', parseFloat(v) || 0)} />
             <Field label="Authorised for (signature line)" value={s.authorised_for}
               onChange={(v) => update('authorised_for', v)} />
+            <Field label='PDF "Billed To" label' value={s.customer_label}
+              onChange={(v) => update('customer_label', v)} />
           </Section>
 
           <Section title="UPI Payment (QR on every PDF)">

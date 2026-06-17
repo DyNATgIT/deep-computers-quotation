@@ -226,7 +226,7 @@ function drawTitleAndCustomer(doc: jsPDF, h: PdfHeader): number {
 
   const custY = 62;
   doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor(...MUTED);
-  doc.text('BILLED TO', MARGIN_L, custY);
+  doc.text(_SHOP.customer_label || 'BILLED TO', MARGIN_L, custY);
 
   doc.setFont('helvetica', 'bold').setFontSize(11).setTextColor(...BRAND);
   doc.text(h.customer_name || '—', MARGIN_L, custY + 5);

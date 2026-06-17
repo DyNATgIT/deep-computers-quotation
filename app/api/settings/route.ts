@@ -34,6 +34,7 @@ const SettingsSchema = z.object({
   upi_payee_name: z.string().max(100).optional().nullable(),
   upi_show_on_pdf: z.boolean().optional(),
   upi_show_amount_qr: z.boolean().optional(),
+  customer_label: z.string().max(50).optional().nullable(),
 });
 
 /** Map a pdf_profiles row → the shop_settings shape the Settings UI expects. */
@@ -63,6 +64,7 @@ function profileToSettings(row: any) {
     upi_payee_name: row.upi_payee_name ?? '',
     upi_show_on_pdf: row.upi_show_on_pdf ?? true,
     upi_show_amount_qr: row.upi_show_amount_qr ?? true,
+    customer_label: row.customer_label ?? 'BILLED TO',
   };
 }
 
@@ -92,6 +94,7 @@ function settingsToProfileUpdate(s: z.infer<typeof SettingsSchema>) {
     upi_payee_name: s.upi_payee_name ?? '',
     upi_show_on_pdf: s.upi_show_on_pdf ?? true,
     upi_show_amount_qr: s.upi_show_amount_qr ?? true,
+    customer_label: s.customer_label || 'BILLED TO',
   };
 }
 

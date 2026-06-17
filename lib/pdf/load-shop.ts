@@ -89,6 +89,7 @@ export async function loadPdfProfile(
       upi_payee_name: row.upi_payee_name || row.firm_name || DEFAULT_SHOP.name,
       upi_show_on_pdf: row.upi_show_on_pdf ?? true,
       upi_show_amount_qr: row.upi_show_amount_qr ?? true,
+      customer_label: row.customer_label || 'BILLED TO',
     };
   } catch {
     return DEFAULT_SHOP as ShopSettings;

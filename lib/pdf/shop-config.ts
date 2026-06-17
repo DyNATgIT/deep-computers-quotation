@@ -40,4 +40,5 @@ export const SHOP = {
   upi_payee_name: 'DEEP COMPUTERS',
   upi_show_on_pdf: true,
   upi_show_amount_qr: true,
+  customer_label: 'BILLED TO',
 };
