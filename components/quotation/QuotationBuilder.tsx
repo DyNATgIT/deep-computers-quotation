@@ -20,6 +20,7 @@ import { openWhatsApp } from '@/lib/whatsapp';
 import { numberToWordsIN } from '@/lib/number-to-words-in';
 import { downloadQuotationPDF, printQuotationPDF, previewBlobUrl } from '@/lib/pdf/quotation-pdf';
 import { loadShopSettings, loadPdfProfile, listPdfProfiles, type ShopSettings, type PdfProfileSummary } from '@/lib/pdf/load-shop';
+import { humanize, formatHumanError } from '@/lib/humanize-error';
 
 // Default ordering for the 14 standard slots in the printed quotation
 const DEFAULT_SLOTS: Slot[] = [
@@ -196,7 +197,7 @@ export default function QuotationBuilder({ loadId }: Props) {
         );
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } catch (e: any) {
-        setError(`Could not load quotation: ${e.message}`);
+        setError(formatHumanError(humanize("Couldn't load the quotation", e)));
       }
     })();
   }, [loadId]);
@@ -411,6 +412,39 @@ export default function QuotationBuilder({ loadId }: Props) {
     });
   };
 
+  /**
+   * Move focus to the PREVIOUS field. Reverse of focusNextField.
+   * Field order backwards: amount → rate → qty → item → previous row's amount.
+   * Triggered by pressing Esc in any row input.
+   */
+  const focusPrevField = (rowId: string, currentField: 'item' | 'quantity' | 'unit_price' | 'amount') => {
+    const idx = FIELD_ORDER.indexOf(currentField);
+    const prevField = idx > 0 ? FIELD_ORDER[idx - 1] : null;
+
+    const tryFocus = (key: string) => {
+      const el = fieldRefs.current.get(key);
+      if (el) {
+        el.focus();
+        try { el.select(); } catch { /* number inputs may not support select */ }
+        return true;
+      }
+      return false;
+    };
+
+    requestAnimationFrame(() => {
+      if (prevField) {
+        if (tryFocus(`${rowId}:${prevField}`)) return;
+      }
+      // At the first field (item) → jump to previous row's LAST field (amount)
+      const currentRowIdx = rows.findIndex((r) => r.id === rowId);
+      const prevRow = rows[currentRowIdx - 1];
+      if (prevRow) {
+        tryFocus(`${prevRow.id}:amount`);
+      }
+      // No previous row → leave focus alone.
+    });
+  };
+
   // ----- AI suggestion -----
   const runAI = async () => {
     setAiLoading(true);
@@ -473,7 +507,7 @@ export default function QuotationBuilder({ loadId }: Props) {
       setTimeout(() => setSuccess(null), 5000);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (e: any) {
-      setError(`AI failed: ${e.message}`);
+      setError(formatHumanError(humanize('AI Suggest failed', e)));
     } finally {
       setAiLoading(false);
     }
@@ -545,8 +579,9 @@ export default function QuotationBuilder({ loadId }: Props) {
       setSuccess(`Saved as ${json.quotation.quote_number} (${json.quotation.status})`);
       if (!loadId) router.replace(`/quotation/${json.quotation.id}`);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (e: any) {
-      setError(e.message);
+      setError(formatHumanError(humanize("Couldn't save the quotation", e)));
     } finally {
       setSaving(false);
     }
@@ -595,7 +630,7 @@ export default function QuotationBuilder({ loadId }: Props) {
       router.push(`/quotation/${json.id}`);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (e: any) {
-      setError(`Duplicate failed: ${e.message}`);
+      setError(formatHumanError(humanize("Couldn't duplicate the quotation", e)));
     } finally {
       setDuplicating(false);
     }
@@ -618,7 +653,7 @@ export default function QuotationBuilder({ loadId }: Props) {
       router.push('/quotation/history');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (e: any) {
-      setError(`Delete failed: ${e.message}`);
+      setError(formatHumanError(humanize("Couldn't delete the quotation", e)));
       setDeleting(false);
     }
   };
@@ -655,7 +690,7 @@ export default function QuotationBuilder({ loadId }: Props) {
       celebrate();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (e: any) {
-      setError(`Convert failed: ${e.message}`);
+      setError(formatHumanError(humanize("Couldn't convert to sale", e)));
     } finally {
       setConverting(false);
     }
@@ -852,6 +887,7 @@ export default function QuotationBuilder({ loadId }: Props) {
                         onTextChange={(text) => onItemTextChange(row.id!, text)}
                         onPickStock={(opt) => onPickStock(row.id!, opt)}
                         onEnterNext={() => focusNextField(row.id!, 'item')}
+                        onEscapePrev={() => focusPrevField(row.id!, 'item')}
                         registerRef={registerFieldRef(row.id!, 'item')}
                       />
                       {row.ai_reason && (
@@ -864,14 +900,20 @@ export default function QuotationBuilder({ loadId }: Props) {
                       <input type="number" min={0} value={row.quantity}
                         ref={registerFieldRef(row.id!, 'quantity')}
                         onChange={(e) => updateRow(row.id!, { quantity: parseInt(e.target.value) || 0 })}
-                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusNextField(row.id!, 'quantity'); } }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') { e.preventDefault(); focusNextField(row.id!, 'quantity'); }
+                          else if (e.key === 'Escape') { e.preventDefault(); focusPrevField(row.id!, 'quantity'); }
+                        }}
                         className="input w-full h-8 text-right tabular-nums px-2 text-sm" />
                     </td>
                     <td className="px-3 py-2">
                       <input type="number" min={0} step="0.01" value={row.unit_price}
                         ref={registerFieldRef(row.id!, 'unit_price')}
                         onChange={(e) => updateRow(row.id!, { unit_price: parseFloat(e.target.value) || 0 })}
-                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusNextField(row.id!, 'unit_price'); } }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') { e.preventDefault(); focusNextField(row.id!, 'unit_price'); }
+                          else if (e.key === 'Escape') { e.preventDefault(); focusPrevField(row.id!, 'unit_price'); }
+                        }}
                         className="input w-full h-8 text-right tabular-nums px-2 text-sm"
                         title="Rate. Editing this auto-updates Amount." />
                     </td>
@@ -879,7 +921,10 @@ export default function QuotationBuilder({ loadId }: Props) {
                       <input type="number" min={0} step="0.01" value={row.amount}
                         ref={registerFieldRef(row.id!, 'amount')}
                         onChange={(e) => updateRowAmount(row.id!, parseFloat(e.target.value) || 0)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusNextField(row.id!, 'amount'); } }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') { e.preventDefault(); focusNextField(row.id!, 'amount'); }
+                          else if (e.key === 'Escape') { e.preventDefault(); focusPrevField(row.id!, 'amount'); }
+                        }}
                         className="input w-full h-8 text-right tabular-nums px-2 text-sm font-medium font-mono"
                         title="Amount. Editing this back-solves the Rate." />
                     </td>

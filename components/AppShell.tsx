@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { useEffect } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, Package, FileText, Sparkles, History,
   Settings, Users, LogOut,
@@ -26,6 +27,33 @@ const BARE_ROUTES = ['/login', '/signup'];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '';
+  const router = useRouter();
+
+  // Global keyboard shortcut: Shift+N → New Quotation
+  // Doesn't fire while typing in an input/textarea/select (avoids blocking normal typing).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // Skip if user is typing in a form field
+      const target = e.target as HTMLElement;
+      const isTyping = target && (
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable
+      );
+      if (isTyping) return;
+      // Skip if any modifier other than Shift (avoid conflicts with browser/OS shortcuts)
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      // Shift+N → new quotation (works whether N or n key is pressed with Shift)
+      if (e.shiftKey && (e.key === 'N' || e.key === 'n')) {
+        e.preventDefault();
+        router.push('/quotation');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [router]);
   const isBare = BARE_ROUTES.some((r) => pathname.startsWith(r));
 
   if (isBare) {

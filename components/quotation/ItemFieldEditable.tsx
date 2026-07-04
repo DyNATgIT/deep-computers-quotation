@@ -23,6 +23,8 @@ interface Props {
   placeholder?: string;
   /** Called when user presses Enter on the main input. */
   onEnterNext?: () => void;
+  /** Called when user presses Escape on the main input. */
+  onEscapePrev?: () => void;
   /** Callback ref so parent can register this input for focus management. */
   registerRef?: (el: HTMLInputElement | null) => void;
 }
@@ -30,7 +32,7 @@ interface Props {
 export default function ItemFieldEditable({
   options, value, inventoryId, category,
   onTextChange, onPickStock, placeholder = 'Type item name…',
-  onEnterNext, registerRef,
+  onEnterNext, onEscapePrev, registerRef,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -87,6 +89,9 @@ export default function ItemFieldEditable({
                 setQuery('');
               }
               onEnterNext?.();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              onEscapePrev?.();
             }
           }}
           placeholder={placeholder}
