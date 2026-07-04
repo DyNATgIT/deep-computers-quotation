@@ -45,10 +45,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       // Skip if any modifier other than Shift (avoid conflicts with browser/OS shortcuts)
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-      // Shift+N → new quotation (works whether N or n key is pressed with Shift)
+      // Shift+N → new quotation
+      // If we're already on a quote page, let the QuotationBuilder handle it
+      // (so it can confirm before discarding unsaved changes).
+      // Otherwise, hard-navigate to a fresh /quotation page.
       if (e.shiftKey && (e.key === 'N' || e.key === 'n')) {
         e.preventDefault();
-        router.push('/quotation');
+        const onQuotePage = pathname === '/quotation' || pathname.startsWith('/quotation/');
+        if (onQuotePage) {
+          // Dispatch a custom event; QuotationBuilder listens for it.
+          window.dispatchEvent(new CustomEvent('dc:new-quote-shortcut'));
+        } else {
+          router.push('/quotation');
+        }
       }
     };
     window.addEventListener('keydown', onKey);

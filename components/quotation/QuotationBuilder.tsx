@@ -412,6 +412,33 @@ export default function QuotationBuilder({ loadId }: Props) {
     });
   };
 
+  // ------- Shift+N global shortcut handler (dispatched from AppShell) -------
+  // Fresh blank quote by full page reload → 100% clean state.
+  // If user has typed anything (customer name or any item), confirm before discarding.
+  useEffect(() => {
+    const onNewShortcut = () => {
+      const hasCustomer = header.customer_name.trim().length > 0;
+      const hasItems = rows.some((r) => r.item_name.trim().length > 0);
+      const isDirty = hasCustomer || hasItems;
+
+      // If quote is already saved AND nothing changed since load, no confirm needed
+      // (simple heuristic — saved quotes are almost always "dirty" by this measure, but
+      // saving means the data is safe in DB, so we still confirm to avoid surprise navigation).
+      if (isDirty) {
+        const ok = confirm(
+          'Start a new quotation?\n\n' +
+          'Any unsaved changes on this quote will be lost.\n' +
+          '(If you already clicked Save, your work is safe in the database.)'
+        );
+        if (!ok) return;
+      }
+      // Full page reload guarantees a completely fresh QuotationBuilder state.
+      window.location.href = '/quotation';
+    };
+    window.addEventListener('dc:new-quote-shortcut', onNewShortcut);
+    return () => window.removeEventListener('dc:new-quote-shortcut', onNewShortcut);
+  }, [header.customer_name, rows]);
+
   /**
    * Move focus to the PREVIOUS field. Reverse of focusNextField.
    * Field order backwards: amount → rate → qty → item → previous row's amount.
