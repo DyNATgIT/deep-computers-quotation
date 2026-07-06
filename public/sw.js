@@ -4,9 +4,16 @@
  *   - API GET requests: network-first with stale fallback (offline = read past data)
  *   - API mutations: network-only (no offline writes — too risky for inventory)
  *   - Images: cache-first
+ *
+ * ⚠️  IMPORTANT — BUMP `VERSION` BELOW ON EVERY MEANINGFUL DEPLOY.
+ *     Change 'dc-v2' → 'dc-v3' → 'dc-v4' etc.
+ *     Reason: browsers keep serving OLD cached JS/HTML until the SW version
+ *     string changes. If you deploy a new DB schema or API contract without
+ *     bumping this, users see errors from stale bundles until their SW
+ *     eventually times out on its own (can take days).
  */
 
-const VERSION = 'dc-v1';
+const VERSION = 'dc-v2';
 const SHELL_CACHE = `${VERSION}-shell`;
 const DATA_CACHE  = `${VERSION}-data`;
 const IMG_CACHE   = `${VERSION}-images`;
@@ -16,8 +23,6 @@ const SHELL_URLS = [
   '/',
   '/dashboard',
   '/inventory',
-  '/quotation',
-  '/quotation/history',
   '/suggest',
   '/manifest.webmanifest',
   '/favicon.ico',
@@ -82,6 +87,12 @@ self.addEventListener('fetch', (event) => {
   // --- Next.js static assets — cache-first ---
   if (url.pathname.startsWith('/_next/static/')) {
     event.respondWith(cacheFirst(req, SHELL_CACHE));
+    return;
+  }
+
+  // --- Dynamic quote pages — network-only (never cache; prevents stale HTML with old JS references) ---
+  if (url.pathname === '/quotation' || url.pathname.startsWith('/quotation/')) {
+    // Let the browser hit the network directly; if offline, browser will show its own offline page.
     return;
   }
 
