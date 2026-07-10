@@ -22,10 +22,13 @@ import { downloadQuotationPDF, printQuotationPDF, previewBlobUrl, buildQuotation
 import { loadShopSettings, loadPdfProfile, listPdfProfiles, type ShopSettings, type PdfProfileSummary } from '@/lib/pdf/load-shop';
 import { humanize, formatHumanError } from '@/lib/humanize-error';
 
-// Default ordering for the 14 standard slots in the printed quotation
+// Default ordering for the standard slots that pre-fill every new quotation.
+// LIQUID COOLER sits right after GRAPHIC CARD (thermal group).
+// SPEAKER is intentionally excluded — legacy slot, kept in types only for old data.
 const DEFAULT_SLOTS: Slot[] = [
   'PROCESSOR', 'MOTHERBOARD', 'RAM', 'SSD', 'HDD', 'GRAPHIC CARD',
-  'CABINET', 'SMPS', 'MONITOR', 'KEYBOARD', 'MOUSE', 'SPEAKER',
+  'LIQUID COOLER',
+  'CABINET', 'SMPS', 'MONITOR', 'KEYBOARD', 'MOUSE',
   'UPS', 'PRINTER',
 ];
 
