@@ -51,8 +51,6 @@ export function buildWhatsAppMessage(data: ShareData): string {
   lines.push('');
   lines.push(`*Total: ${fmt(data.grand_total)}*${data.gst_mode === 'inclusive' ? ' (incl. GST)' : ' (+ GST)'}`);
   lines.push('');
-  lines.push('Detailed PDF attached. 📎');
-  lines.push('');
   lines.push(`Regards,`);
   lines.push(`*${data.shop_name ?? 'Deep Computers'}*`);
   if (data.shop_phone) lines.push(data.shop_phone);
@@ -86,4 +84,47 @@ export function openWhatsApp(data: ShareData): string {
 
   window.open(url, '_blank', 'noopener');
   return url;
+}
+
+/**
+ * Share a PDF file + message via the native OS share sheet (Web Share API).
+ * Works on Android Chrome / installed PWAs and iOS Safari — the PDF actually
+ * attaches when the user picks WhatsApp from the share sheet.
+ *
+ * Returns:
+ *   - true  → share sheet was opened (either succeeded or user cancelled)
+ *   - false → this device/browser can't share files; caller should fall back
+ *             to the download + wa.me flow.
+ */
+export async function shareViaNativeShare(
+  pdfBlob: Blob,
+  filename: string,
+  data: ShareData,
+): Promise<boolean> {
+  if (typeof navigator === 'undefined' || !navigator.share || !navigator.canShare) {
+    return false;
+  }
+
+  const file = new File([pdfBlob], filename, { type: 'application/pdf' });
+
+  // Some browsers reject files based on type; verify first.
+  if (!navigator.canShare({ files: [file] })) {
+    return false;
+  }
+
+  const messageText = buildWhatsAppMessage(data);
+
+  try {
+    await navigator.share({
+      title: data.quote_number ? `Quotation ${data.quote_number}` : 'Quotation',
+      text: messageText,
+      files: [file],
+    });
+    return true;
+  } catch (e: unknown) {
+    // AbortError = user cancelled share sheet. Not an error, still counts as "handled".
+    if (e instanceof Error && e.name === 'AbortError') return true;
+    // Any other error (rare) → fall back to download flow.
+    return false;
+  }
 }

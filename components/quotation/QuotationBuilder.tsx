@@ -16,9 +16,9 @@ import { CUSTOMER_PROFILES, PROFILE_LABELS, type CustomerProfile } from '@/types
 import type { QuotationHeader, QuotationRow, GstMode } from '@/types/quotation';
 import ItemFieldEditable, { type StockOption } from './ItemFieldEditable';
 import CustomerAutocomplete from './CustomerAutocomplete';
-import { openWhatsApp } from '@/lib/whatsapp';
+import { openWhatsApp, shareViaNativeShare } from '@/lib/whatsapp';
 import { numberToWordsIN } from '@/lib/number-to-words-in';
-import { downloadQuotationPDF, printQuotationPDF, previewBlobUrl } from '@/lib/pdf/quotation-pdf';
+import { downloadQuotationPDF, printQuotationPDF, previewBlobUrl, buildQuotationPDFBlob } from '@/lib/pdf/quotation-pdf';
 import { loadShopSettings, loadPdfProfile, listPdfProfiles, type ShopSettings, type PdfProfileSummary } from '@/lib/pdf/load-shop';
 import { humanize, formatHumanError } from '@/lib/humanize-error';
 
@@ -628,31 +628,42 @@ export default function QuotationBuilder({ loadId }: Props) {
     setError(null);
     setSuccess(null);
 
-    // Step 1 — download the PDF to the device (WhatsApp cannot attach files via URL)
+    const shareData = {
+      customer_name: header.customer_name,
+      customer_phone: header.customer_phone,
+      quote_number: header.quote_number,
+      items,
+      grand_total: totals.grand,
+      shop_name: shop?.name,
+      shop_phone: shop?.mobile || shop?.phone,
+      gst_mode: header.gst_mode,
+    };
+
+    // ---------- MOBILE PATH — Web Share API (real PDF attaches) ----------
+    // Build the PDF as a Blob (in memory, no download) and try the native
+    // share sheet. Works on Android Chrome, installed PWAs, and iOS Safari 15+.
+    try {
+      const { blob, filename } = await buildQuotationPDFBlob(buildPdfData(), undefined, shop);
+      const shared = await shareViaNativeShare(blob, filename, shareData);
+      if (shared) {
+        setSuccess('✅ Shared successfully. Pick WhatsApp from the share menu → pick contact → send.');
+        setTimeout(() => setSuccess(null), 6000);
+        return;
+      }
+    } catch (e) {
+      console.warn('[share] Web Share API failed, falling back to download flow:', e);
+    }
+
+    // ---------- DESKTOP FALLBACK — download PDF + open WhatsApp Web ----------
     await downloadQuotationPDF(buildPdfData(), undefined, shop);
-
-    // Step 2 — give the user a clear reminder that they must attach the PDF manually
     setSuccess(
-      '✅ PDF downloaded — opening WhatsApp now.\n' +
-      '⚠️  Tap the 📎 (paperclip / attach) in WhatsApp → pick the just-downloaded PDF → send.'
+      '✅ PDF downloaded to your Downloads folder.\n' +
+      '⚠️  In WhatsApp, tap the 📎 (attach) icon → Document → pick the PDF you just downloaded.'
     );
-
-    // Step 3 — open WhatsApp with the pre-filled message
     setTimeout(() => {
-      openWhatsApp({
-        customer_name: header.customer_name,
-        customer_phone: header.customer_phone,
-        quote_number: header.quote_number,
-        items,
-        grand_total: totals.grand,
-        shop_name: shop?.name,
-        shop_phone: shop?.mobile || shop?.phone,
-        gst_mode: header.gst_mode,
-      });
+      openWhatsApp(shareData);
     }, 400);
-
-    // Auto-clear the reminder after 10s so it doesn't linger
-    setTimeout(() => setSuccess(null), 10000);
+    setTimeout(() => setSuccess(null), 12000);
   };
 
   // ----- Duplicate -----

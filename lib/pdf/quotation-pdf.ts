@@ -605,6 +605,20 @@ export async function buildQuotationPDF(
   return doc;
 }
 
+/**
+ * Build the PDF and return it as a { blob, filename } tuple for use with
+ * navigator.share() or manual clipboard handling. Does NOT trigger a download.
+ */
+export async function buildQuotationPDFBlob(
+  data: PdfData, filename?: string, shop?: ShopSettings,
+): Promise<{ blob: Blob; filename: string }> {
+  const doc = await buildQuotationPDF(data, { shop });
+  const safeName = (data.header.customer_name || 'quotation')
+    .replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40);
+  const fname = filename ?? `${data.header.quote_number ?? 'DRAFT'}_${safeName}.pdf`;
+  return { blob: doc.output('blob'), filename: fname };
+}
+
 export async function downloadQuotationPDF(
   data: PdfData, filename?: string, shop?: ShopSettings,
 ) {
