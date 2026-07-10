@@ -44,7 +44,7 @@ const SaveSchema = z.object({
     customer_phone: z.string().max(50).optional().default(''),
     customer_gst: z.string().max(50).optional().default(''),
     status: z.enum(QUOTATION_STATUSES).default('draft'),
-    profile: z.string().optional(),
+    profile: z.string().nullable().optional(),
     budget: z.number().nullable().optional(),
     notes: z.string().max(2000).optional().default(''),
     valid_until: z.string().nullable().optional(),
