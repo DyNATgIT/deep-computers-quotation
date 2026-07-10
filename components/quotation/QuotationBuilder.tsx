@@ -626,7 +626,18 @@ export default function QuotationBuilder({ loadId }: Props) {
       return;
     }
     setError(null);
+    setSuccess(null);
+
+    // Step 1 — download the PDF to the device (WhatsApp cannot attach files via URL)
     await downloadQuotationPDF(buildPdfData(), undefined, shop);
+
+    // Step 2 — give the user a clear reminder that they must attach the PDF manually
+    setSuccess(
+      '✅ PDF downloaded — opening WhatsApp now.\n' +
+      '⚠️  Tap the 📎 (paperclip / attach) in WhatsApp → pick the just-downloaded PDF → send.'
+    );
+
+    // Step 3 — open WhatsApp with the pre-filled message
     setTimeout(() => {
       openWhatsApp({
         customer_name: header.customer_name,
@@ -639,6 +650,9 @@ export default function QuotationBuilder({ loadId }: Props) {
         gst_mode: header.gst_mode,
       });
     }, 400);
+
+    // Auto-clear the reminder after 10s so it doesn't linger
+    setTimeout(() => setSuccess(null), 10000);
   };
 
   // ----- Duplicate -----
@@ -852,7 +866,7 @@ export default function QuotationBuilder({ loadId }: Props) {
       {success && (
         <div className="card border-status-success-border bg-status-success-bg p-3 flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 text-status-success" />
-          <span className="text-sm text-status-success flex-1">{success}</span>
+          <span className="text-sm text-status-success flex-1 whitespace-pre-line">{success}</span>
         </div>
       )}
 
