@@ -160,10 +160,28 @@ export function humanize(context: string, err: unknown): HumanError {
     };
   }
   if (raw.includes('HTTP 400') || lower.includes('invalid request') || lower.includes('validation')) {
+    // Try to extract the specific field name from a Zod error blob like
+    // '... — [{"path":["header","customer_name"],"message":"Required"}]'
+    let fieldHint = '';
+    try {
+      // Match a JSON array of Zod issues embedded in the raw text
+      const match = raw.match(/\[\s*\{[\s\S]*?\}\s*\]/);
+      if (match) {
+        const issues = JSON.parse(match[0]);
+        if (Array.isArray(issues) && issues.length > 0) {
+          const firstFew = issues.slice(0, 3).map((i) => {
+            const path = Array.isArray(i.path) && i.path.length > 0 ? i.path.join(' → ') : '(root)';
+            return `• ${path}: ${i.message ?? 'invalid'}`;
+          }).join('\n');
+          fieldHint = `\n\nSpecifically, these fields failed:\n${firstFew}`;
+        }
+      }
+    } catch { /* ignore parse errors */ }
+
     return {
       title: context,
-      whatWentWrong: 'The information sent to the server was rejected.',
-      whyItHappened: 'One of the fields probably has an unexpected value — a number that\'s too big, text that\'s too long, or a wrong format. Please review the fields and try again.',
+      whatWentWrong: 'The information sent to the server was rejected.' + fieldHint,
+      whyItHappened: 'One of the fields has an unexpected value — a number that\'s too big, text that\'s too long, or a wrong format. Please review the highlighted fields and try again.',
       raw,
     };
   }
