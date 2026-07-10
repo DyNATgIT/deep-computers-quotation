@@ -36,6 +36,7 @@ export const SLOT_COLORS: Record<Slot, SlotColor> = {
   KEYBOARD:      { bg: 'bg-stone-50',   text: 'text-stone-700',   border: 'border-stone-200',   dot: 'bg-stone-500'   },
   MOUSE:         { bg: 'bg-stone-50',   text: 'text-stone-700',   border: 'border-stone-200',   dot: 'bg-stone-500'   },
   SPEAKER:       { bg: 'bg-rose-50',    text: 'text-rose-700',    border: 'border-rose-200',    dot: 'bg-rose-500'    },
+  'LIQUID COOLER': { bg: 'bg-teal-50',  text: 'text-teal-700',   border: 'border-teal-200',   dot: 'bg-teal-500'   },
   UPS:           { bg: 'bg-yellow-50',  text: 'text-yellow-700',  border: 'border-yellow-200',  dot: 'bg-yellow-500'  },
   PRINTER:       { bg: 'bg-sky-50',     text: 'text-sky-700',     border: 'border-sky-200',     dot: 'bg-sky-500'     },
   'DVD WRITER':  { bg: 'bg-neutral-50', text: 'text-neutral-700', border: 'border-neutral-200', dot: 'bg-neutral-500' },

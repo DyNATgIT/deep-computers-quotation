@@ -118,10 +118,27 @@ const RULES: { slot: Slot; patterns: RegExp[] }[] = [
     slot: 'MOUSE',
     patterns: [/\bmouse\b/i, /\bmice\b/i],
   },
-  // --- Speaker ---
+  // --- Liquid Cooler / AIO (replaces the legacy SPEAKER slot in new workflows) ---
   {
-    slot: 'SPEAKER',
-    patterns: [/\bspeaker\b/i, /\b2\.\d\s*(ch|channel)\b/i],
+    slot: 'LIQUID COOLER',
+    patterns: [
+      /\bliquid\s*cooler\b/i,
+      /\bwater\s*cool(er|ing)?\b/i,
+      /\baio\b/i,
+      /\bcpu\s*cooler\b/i,
+      /\bradiator\b/i,
+      // Brand + product families
+      /\b(corsair)\s+(icue|h\d{2,3}i|hydro|elite|capellix)\b/i,
+      /\b(nzxt)\s+kraken\b/i,
+      /\barctic\s+liquid\s+freezer\b/i,
+      /\blian\s*li\s+galahad\b/i,
+      /\b(deepcool)\s+(lt|ls|castle|gammaxx|assassin)\b/i,
+      /\bcooler\s*master\s+(master\s*liquid|ml\d{3})\b/i,
+      /\basus\s+rog\s+(ryuo|ryujin)\b/i,
+      /\bevga\s+clc\b/i,
+      /\bthermaltake\s+(th\d{3}|water)\b/i,
+      /\bmsi\s+(meg|mag)\s+coreliquid\b/i,
+    ],
   },
   // --- UPS ---
   {

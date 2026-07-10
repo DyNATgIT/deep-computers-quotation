@@ -17,7 +17,8 @@ export const SLOTS = [
   'MONITOR',
   'KEYBOARD',
   'MOUSE',
-  'SPEAKER',
+  'SPEAKER',      // legacy — kept for old data; hidden from new dropdowns
+  'LIQUID COOLER',
   'UPS',
   'PRINTER',
   'DVD WRITER',

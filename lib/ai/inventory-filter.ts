@@ -19,7 +19,7 @@ const RELEVANT_SLOTS: Record<CustomerProfile, Slot[]> = {
   GAMING: [
     'LAPTOP',
     'PROCESSOR', 'MOTHERBOARD', 'RAM', 'SSD', 'HDD', 'GRAPHIC CARD',
-    'CABINET', 'SMPS', 'MONITOR', 'KEYBOARD', 'MOUSE', 'SPEAKER', 'OTHER',
+    'CABINET', 'SMPS', 'MONITOR', 'KEYBOARD', 'MOUSE', 'LIQUID COOLER', 'OTHER',
   ],
   VIDEO_EDITING: [
     'LAPTOP',
@@ -40,7 +40,7 @@ const RELEVANT_SLOTS: Record<CustomerProfile, Slot[]> = {
   CUSTOM: [
     'LAPTOP',
     'PROCESSOR', 'MOTHERBOARD', 'RAM', 'SSD', 'HDD', 'GRAPHIC CARD',
-    'CABINET', 'SMPS', 'MONITOR', 'KEYBOARD', 'MOUSE', 'SPEAKER',
+    'CABINET', 'SMPS', 'MONITOR', 'KEYBOARD', 'MOUSE', 'LIQUID COOLER',
     'UPS', 'PRINTER', 'DVD WRITER', 'OTHER',
   ],
 };

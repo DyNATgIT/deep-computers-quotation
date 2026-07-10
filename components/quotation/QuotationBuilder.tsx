@@ -926,7 +926,7 @@ export default function QuotationBuilder({ loadId }: Props) {
                           title="Change slot"
                           aria-label="Change slot"
                         >
-                          {SLOTS.map((s) => <option key={s} value={s}>{s}</option>)}
+                          {SLOTS.filter((s) => s !== 'SPEAKER' || row.slot === 'SPEAKER').map((s) => <option key={s} value={s}>{s}</option>)}
                         </select>
                       </div>
                     </td>

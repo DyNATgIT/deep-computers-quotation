@@ -15,7 +15,7 @@ const PROFILE_GUIDANCE: Record<CustomerProfile, string> = {
 - Graphics: integrated GPU is fine — no discrete card unless cheap & in stock
 - Monitor: 22-24" 1080p is ideal
 - Optional: UPS strongly recommended for office use
-- Skip: gaming-tier GPU, RGB cabinets, high-watt SMPS, speakers (unless requested)`,
+- Skip: gaming-tier GPU, RGB cabinets, high-watt SMPS, liquid cooling (unless requested)`,
 
   GAMING: `
 - Prioritize: GPU performance, then CPU, then fast RAM
@@ -26,7 +26,7 @@ const PROFILE_GUIDANCE: Record<CustomerProfile, string> = {
 - Monitor: prefer high refresh rate (75Hz+) if available
 - Cabinet: good airflow > looks
 - SMPS: at least 550W; 650W+ for RTX-class cards
-- Skip: printers, basic speakers (unless requested)`,
+- Skip: printers (unless requested)`,
 
   VIDEO_EDITING: `
 - Prioritize: RAM, then CPU cores, then storage speed, then GPU
@@ -90,7 +90,7 @@ export function buildSystemPrompt(): string {
   "configuration_name": "string — short name for the build",
   "items": [
     {
-      "slot": "LAPTOP" | "PROCESSOR" | "MOTHERBOARD" | "RAM" | "SSD" | "HDD" | "GRAPHIC CARD" | "CABINET" | "SMPS" | "MONITOR" | "KEYBOARD" | "MOUSE" | "SPEAKER" | "UPS" | "PRINTER" | "DVD WRITER" | "OTHER",
+      "slot": "LAPTOP" | "PROCESSOR" | "MOTHERBOARD" | "RAM" | "SSD" | "HDD" | "GRAPHIC CARD" | "CABINET" | "SMPS" | "MONITOR" | "KEYBOARD" | "MOUSE" | "LIQUID COOLER" | "UPS" | "PRINTER" | "DVD WRITER" | "OTHER",
       "item_name": "string | null",
       "inventory_id": "string | null",
       "unit_price": number,
@@ -128,7 +128,7 @@ A VALID response is:
   ],
   "total_price":19000,
   "expert_note":"Solid budget office build. Suggest adding a UPS later — none available in current stock.",
-  "empty_slots":["HDD","GRAPHIC CARD","CABINET","SMPS","MONITOR","KEYBOARD","MOUSE","SPEAKER","UPS","PRINTER","DVD WRITER"],
+  "empty_slots":["HDD","GRAPHIC CARD","CABINET","SMPS","MONITOR","KEYBOARD","MOUSE","LIQUID COOLER","UPS","PRINTER","DVD WRITER"],
   "has_compromises":false
 }
 
