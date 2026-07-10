@@ -1,7 +1,19 @@
 import { z } from 'zod';
 import { SLOTS } from '@/types/inventory';
 
-const SlotEnum = z.enum(SLOTS);
+/**
+ * Slot value coercion — accepts any string, maps unknown values to 'OTHER'.
+ * Defensive: if the SLOTS enum ever loses a value (e.g. legacy SPEAKER),
+ * previously-saved AI responses that reference it will still validate.
+ */
+const SlotEnum = z.preprocess(
+  (val) => {
+    if (typeof val !== 'string') return val;
+    const upper = val.toUpperCase().trim();
+    return (SLOTS as readonly string[]).includes(upper) ? upper : 'OTHER';
+  },
+  z.enum(SLOTS),
+);
 
 export const SuggestedItemSchema = z.object({
   slot: SlotEnum,

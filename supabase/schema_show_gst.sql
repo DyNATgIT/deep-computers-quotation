@@ -1,4 +1,6 @@
 -- ============================================================
+-- ⚠️  PREREQUISITE: schema_day3.sql (creates the quotations table).
+-- ============================================================
 -- Adds the `show_gst_breakdown` boolean column to quotations.
 -- Default TRUE so all existing rows show GST breakdown (backwards-compatible).
 -- When FALSE, the PDF totals block shows ONLY the Grand Total

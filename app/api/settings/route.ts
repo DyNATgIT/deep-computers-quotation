@@ -32,8 +32,8 @@ const SettingsSchema = z.object({
   default_sgst_pct: z.number().min(0).max(100).optional(),
   upi_id: z.string().max(100).optional().nullable(),
   upi_payee_name: z.string().max(100).optional().nullable(),
-  upi_show_on_pdf: z.boolean().optional(),
-  upi_show_amount_qr: z.boolean().optional(),
+  upi_show_on_pdf: z.boolean().optional().nullable(),
+  upi_show_amount_qr: z.boolean().optional().nullable(),
   customer_label: z.string().max(50).optional().nullable(),
 });
 

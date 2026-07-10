@@ -1,4 +1,7 @@
 -- ============================================================
+-- ⚠️  PREREQUISITE: schema_day5.sql (creates shop_settings, used for seeding).
+-- ➡️  NEXT STEP: run schema_unify_profiles.sql after this.
+-- ============================================================
 -- PDF Profiles — multi-firm support
 --
 -- Lets one app print quotations under different firm identities (different

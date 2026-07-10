@@ -1,4 +1,7 @@
 -- ============================================================
+-- ⚠️  PREREQUISITE: schema_pdf_profiles.sql MUST have been run first.
+--     This file assumes the pdf_profiles table already exists.
+-- ============================================================
 -- OPTION 2 MIGRATION — Unify shop_settings into pdf_profiles
 --
 -- Goal: pdf_profiles becomes the SINGLE source of truth for all firm

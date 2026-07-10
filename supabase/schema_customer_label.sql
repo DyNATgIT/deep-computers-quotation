@@ -1,4 +1,6 @@
 -- ============================================================
+-- ⚠️  PREREQUISITE: schema_pdf_profiles.sql (creates the pdf_profiles table).
+-- ============================================================
 -- Adds `customer_label` to pdf_profiles. The text shown above the
 -- customer name in the PDF (default: "BILLED TO"). Each firm can
 -- override it (e.g. DCP uses "TO").

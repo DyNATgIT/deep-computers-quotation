@@ -13,7 +13,7 @@
  *     eventually times out on its own (can take days).
  */
 
-const VERSION = 'dc-v8';
+const VERSION = 'dc-v9';
 const SHELL_CACHE = `${VERSION}-shell`;
 const DATA_CACHE  = `${VERSION}-data`;
 const IMG_CACHE   = `${VERSION}-images`;

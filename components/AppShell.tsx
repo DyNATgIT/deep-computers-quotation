@@ -110,15 +110,27 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Footer */}
         <div className="px-3 py-3 border-t border-line-subtle/60">
-          <form action="/auth/signout" method="post">
-            <button
-              type="submit"
-              className="group w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-ink-muted hover:bg-white/60 hover:text-ink transition-spring"
-            >
-              <LogOut className="h-4 w-4 text-ink-dim group-hover:text-ink-muted" />
-              <span className="font-medium">Sign out</span>
-            </button>
-          </form>
+          <button
+            type="button"
+            onClick={async () => {
+              // Clean up push subscription for this device BEFORE signing out,
+              // so the next user on this device doesn't inherit push notifications.
+              try {
+                const { unsubscribe } = await import('@/lib/push');
+                await unsubscribe();
+              } catch { /* best-effort — don't block sign-out */ }
+              // Now hit the server sign-out route
+              const form = document.createElement('form');
+              form.method = 'POST';
+              form.action = '/auth/signout';
+              document.body.appendChild(form);
+              form.submit();
+            }}
+            className="group w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-ink-muted hover:bg-white/60 hover:text-ink transition-spring"
+          >
+            <LogOut className="h-4 w-4 text-ink-dim group-hover:text-ink-muted" />
+            <span className="font-medium">Sign out</span>
+          </button>
         </div>
       </aside>
 
