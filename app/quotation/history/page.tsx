@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { FileText, Plus, Search, Download, Printer, Copy, Trash2, MessageCircle } from 'lucide-react';
 import clsx from 'clsx';
 import { downloadQuotationPDF, printQuotationPDF } from '@/lib/pdf/quotation-pdf';
-import { loadShopSettings, type ShopSettings } from '@/lib/pdf/load-shop';
+import { loadPdfProfile } from '@/lib/pdf/load-shop';
 import { createClient } from '@/lib/supabase-browser';
 
 interface Q {
@@ -33,14 +33,6 @@ export default function HistoryPage() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const router = useRouter();
-  const [shop, setShop] = useState<ShopSettings | undefined>();
-
-  useEffect(() => {
-    (async () => {
-      const supabase = createClient();
-      setShop(await loadShopSettings(supabase));
-    })();
-  }, []);
 
   useEffect(() => {
     (async () => {
@@ -140,6 +132,9 @@ export default function HistoryPage() {
         sgst: Number(h.sgst_amount),
         grand: Number(h.grand_total),
       };
+      // Reprint under the SAME firm profile the quote was saved with
+      // (a DCP quote must print with DCP's GSTIN/bank, not the default DC profile).
+      const profileShop = await loadPdfProfile(createClient(), h.pdf_profile_key);
       const pdfData = {
         header: {
           quote_number: h.quote_number,
@@ -151,15 +146,18 @@ export default function HistoryPage() {
           cgst_pct: Number(h.cgst_pct),
           sgst_pct: Number(h.sgst_pct),
           discount: Number(h.discount),
+          gst_mode: h.gst_mode ?? 'exclusive',
+          show_gst_breakdown: h.show_gst_breakdown ?? true,
           valid_until: h.valid_until,
           notes: h.notes,
-          created_at: h.created_at,
+          // Print the user-picked quotation date; fall back to created date
+          created_at: h.quote_date ? h.quote_date + 'T00:00:00' : h.created_at,
         },
         items,
         totals,
       };
-      if (action === 'download') await downloadQuotationPDF(pdfData, undefined, shop);
-      else await printQuotationPDF(pdfData, shop);
+      if (action === 'download') await downloadQuotationPDF(pdfData, undefined, profileShop);
+      else await printQuotationPDF(pdfData, profileShop);
     } catch (e: any) {
       setError(e.message);
     } finally {

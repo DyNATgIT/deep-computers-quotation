@@ -158,6 +158,7 @@ export async function POST(req: NextRequest) {
       suggestion: normalized,
       meta: {
         candidate_items: trimmed.length,
+        ai_model: geminiResult.model,
         ai_attempts: geminiResult.attempts,
         ai_duration_ms: geminiResult.durationMs,
         validation_warnings: issues,

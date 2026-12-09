@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase-server';
-import { QUOTATION_STATUSES } from '@/types/quotation';
 import { SLOTS } from '@/types/inventory';
 import { fireNewQuoteSaved } from '@/lib/push-server';
 
@@ -43,7 +42,9 @@ const SaveSchema = z.object({
     customer_address: z.string().max(500).optional().default(''),
     customer_phone: z.string().max(50).optional().default(''),
     customer_gst: z.string().max(50).optional().default(''),
-    status: z.enum(QUOTATION_STATUSES).default('draft'),
+    // 'accepted' is deliberately NOT settable here — only the convert RPC may
+    // mark a quote sold (it also decrements stock). Blocks fake-sale records.
+    status: z.enum(['draft', 'sent', 'rejected', 'expired']).default('draft'),
     profile: z.string().nullable().optional(),
     budget: z.number().nullable().optional(),
     notes: z.string().max(2000).optional().default(''),
@@ -54,6 +55,7 @@ const SaveSchema = z.object({
     gst_mode: z.enum(['inclusive', 'exclusive']).default('exclusive'),
     show_gst_breakdown: z.boolean().default(true),
     pdf_profile_key: z.string().min(1).max(20).optional().nullable(),
+    quote_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),  // YYYY-MM-DD; frozen after sale
   }),
   items: z.array(ItemSchema).min(1).max(50),
 });
@@ -119,18 +121,28 @@ export async function POST(req: NextRequest) {
       quotationId = created.id;
     } else {
       // ----- UPDATE -----
-      // Fetch existing status to enforce "lock date after Convert to Sale"
-      const { data: existing } = await admin
+      // Fetch existing status to enforce the sold-quote lock
+      const { data: existing, error: existErr } = await admin
         .from('quotations')
         .select('status')
         .eq('id', quotationId)
         .single();
 
-      // Strip quote_date from the update if the quote is already accepted (sold)
-      const safeHeader = { ...payload.header };
-      if (existing?.status === 'accepted' && 'quote_date' in safeHeader) {
-        delete (safeHeader as Record<string, unknown>).quote_date;
+      if (existErr || !existing) {
+        return jsonError('Quotation not found', 404, existErr);
       }
+
+      // SOLD-QUOTE LOCK: once converted to a sale, the quotation is immutable.
+      // Allowing edits would let it be re-saved as draft and re-converted,
+      // decrementing stock a second time. Use Duplicate to create a new one.
+      if (existing.status === 'accepted') {
+        return jsonError(
+          'This quotation is already converted to a sale and is locked. Use Duplicate to create a new quotation.',
+          409,
+        );
+      }
+
+      const safeHeader = { ...payload.header };
 
       const { error: updErr } = await admin
         .from('quotations')

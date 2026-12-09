@@ -55,7 +55,9 @@ export const config = {
      *  - _next/static (static files)
      *  - _next/image  (image optimization)
      *  - favicon, robots, etc.
+     *  - sw.js (service worker MUST be served from origin, even when logged out)
+     *  - manifest.webmanifest + icons/* (PWA assets)
      */
-    '/((?!_next/static|_next/image|favicon.ico|robots.txt|.*\\.(?:png|jpg|jpeg|svg|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|robots.txt|sw.js|manifest.webmanifest|icons/.*|.*\\\\.(?:png|jpg|jpeg|svg|webp|ico)$).*)',
   ],
 };

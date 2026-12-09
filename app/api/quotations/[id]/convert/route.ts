@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase-server';
-import { fireSaleCompleted } from '@/lib/push-server';
+import { fireSaleCompleted, fireLowStockAlertIfNeeded } from '@/lib/push-server';
 
 export const runtime = 'nodejs';
 
@@ -20,6 +20,19 @@ export async function POST(
 
     const body = await req.json().catch(() => ({}));
     const notes = typeof body?.notes === 'string' ? body.notes : null;
+
+    // PERMISSION: only an admin or the quotation's creator may convert it to a sale.
+    const { data: profile } = await supabase
+      .from('profiles').select('role').eq('id', user.id).maybeSingle();
+    const { data: quoteRow } = await supabase
+      .from('quotations').select('created_by').eq('id', id).maybeSingle();
+    const isOwner = quoteRow?.created_by === user.id;
+    if (profile?.role !== 'admin' && !isOwner) {
+      return NextResponse.json(
+        { error: 'Only an admin or the quotation creator can convert it to a sale.' },
+        { status: 403 },
+      );
+    }
 
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin.rpc('convert_quote_to_sale', {
@@ -57,8 +70,10 @@ export async function POST(
             decremented: Number(data.decremented ?? 0),
           });
         }
+        // Low-stock alerts (fires only if items dropped to/below threshold)
+        await fireLowStockAlertIfNeeded(id);
       } catch (e) {
-        console.warn('[convert] Sale-completed push failed:', e);
+        console.warn('[convert] push notification failed:', e);
       }
     })();
 

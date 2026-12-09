@@ -65,6 +65,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, [router]);
   const isBare = BARE_ROUTES.some((r) => pathname.startsWith(r));
 
+  // Shared sign-out: remove this device's push subscription BEFORE signing out,
+  // so the next user on this device doesn't inherit push notifications.
+  const signOut = async () => {
+    try {
+      const { unsubscribe } = await import('@/lib/push');
+      await unsubscribe();
+    } catch { /* best-effort — don't block sign-out */ }
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '/auth/signout';
+    document.body.appendChild(form);
+    form.submit();
+  };
+
   if (isBare) {
     return <main className="min-h-screen">{children}</main>;
   }
@@ -112,20 +126,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="px-3 py-3 border-t border-line-subtle/60">
           <button
             type="button"
-            onClick={async () => {
-              // Clean up push subscription for this device BEFORE signing out,
-              // so the next user on this device doesn't inherit push notifications.
-              try {
-                const { unsubscribe } = await import('@/lib/push');
-                await unsubscribe();
-              } catch { /* best-effort — don't block sign-out */ }
-              // Now hit the server sign-out route
-              const form = document.createElement('form');
-              form.method = 'POST';
-              form.action = '/auth/signout';
-              document.body.appendChild(form);
-              form.submit();
-            }}
+            onClick={signOut}
             className="group w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-ink-muted hover:bg-white/60 hover:text-ink transition-spring"
           >
             <LogOut className="h-4 w-4 text-ink-dim group-hover:text-ink-muted" />
@@ -138,11 +139,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <div className="md:hidden fixed top-0 inset-x-0 z-40 surface-sidebar px-4 py-3 flex items-center justify-between">
         <Logo size={28} showWordmark={false} />
         <span className="text-sm font-bold text-gradient tracking-tight">DEEP COMPUTERS</span>
-        <form action="/auth/signout" method="post">
-          <button className="p-2 text-ink-muted hover:text-ink rounded-lg hover:bg-white/60 transition-colors">
-            <LogOut className="h-4 w-4" />
-          </button>
-        </form>
+        <button
+          type="button"
+          onClick={signOut}
+          className="p-2 text-ink-muted hover:text-ink rounded-lg hover:bg-white/60 transition-colors"
+          title="Sign out"
+        >
+          <LogOut className="h-4 w-4" />
+        </button>
       </div>
 
       {/* MAIN */}
