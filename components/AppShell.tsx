@@ -1,11 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, Package, FileText, Sparkles, History,
-  Settings, Users, LogOut,
+  Settings, Users, LogOut, Menu, X,
 } from 'lucide-react';
 import clsx from 'clsx';
 import Logo from './Logo';
@@ -28,6 +28,12 @@ const BARE_ROUTES = ['/login', '/signup'];
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '';
   const router = useRouter();
+  // Mobile hamburger drawer — phones have no sidebar, so this is the only way
+  // to reach Settings / Inventory / History / Users on a small screen.
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  // Close the drawer automatically after navigating
+  useEffect(() => { setMenuOpen(false); }, [pathname]);
 
   // Global keyboard shortcut: Shift+N → New Quotation
   // Doesn't fire while typing in an input/textarea/select (avoids blocking normal typing).
@@ -137,7 +143,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* MOBILE TOPBAR */}
       <div className="md:hidden fixed top-0 inset-x-0 z-40 surface-sidebar px-4 py-3 flex items-center justify-between">
-        <Logo size={28} showWordmark={false} />
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            className="p-2 -ml-2 text-ink-muted hover:text-ink rounded-lg hover:bg-white/60 transition-colors"
+            title="Menu"
+            aria-label="Open menu"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <Logo size={28} showWordmark={false} />
+        </div>
         <span className="text-sm font-bold text-gradient tracking-tight">DEEP COMPUTERS</span>
         <button
           type="button"
@@ -153,7 +170,78 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <main className="flex-1 min-w-0 md:pt-0 pt-14">
         {children}
       </main>
+
+      {/* MOBILE NAV DRAWER — same items as the desktop sidebar */}
+      {menuOpen && (
+        <div className="md:hidden fixed inset-0 z-50">
+          <div
+            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            onClick={() => setMenuOpen(false)}
+          />
+          <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-white shadow-2xl flex flex-col">
+            <div className="px-4 py-4 border-b border-line-subtle flex items-center justify-between">
+              <Logo size={30} showWordmark />
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                className="p-2 text-ink-muted hover:text-ink rounded-lg hover:bg-canvas-subtle"
+                aria-label="Close menu"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <nav className="flex-1 overflow-y-auto px-3 py-4">
+              <div className="section-heading px-3 mb-2.5">Workspace</div>
+              <div className="space-y-1">
+                {NAV_MAIN.map((item) => (
+                  <MobileNavItem
+                    key={item.href}
+                    href={item.href}
+                    label={item.label}
+                    Icon={item.icon}
+                    active={pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href + '/'))}
+                  />
+                ))}
+              </div>
+              <div className="section-heading px-3 mb-2.5 mt-6">Admin</div>
+              <div className="space-y-1">
+                {NAV_ADMIN.map((item) => (
+                  <MobileNavItem
+                    key={item.href}
+                    href={item.href}
+                    label={item.label}
+                    Icon={item.icon}
+                    active={pathname === item.href || pathname.startsWith(item.href + '/')}
+                  />
+                ))}
+              </div>
+            </nav>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+function MobileNavItem({
+  href, label, Icon, active,
+}: {
+  href: string;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+  active: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={clsx(
+        'flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm transition-colors',
+        active ? 'bg-white text-ink font-semibold shadow-card' : 'text-ink-muted hover:bg-canvas-subtle hover:text-ink',
+      )}
+    >
+      <Icon className={clsx('h-4 w-4 flex-shrink-0', active ? 'text-dc-blue' : 'text-ink-dim')} />
+      <span className="flex-1">{label}</span>
+    </Link>
   );
 }
 

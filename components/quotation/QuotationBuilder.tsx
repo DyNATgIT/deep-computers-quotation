@@ -32,9 +32,16 @@ const DEFAULT_SLOTS: Slot[] = [
   'UPS', 'PRINTER',
 ];
 
+// crypto.randomUUID() only exists on iOS 15.4+ / Chrome 92+ — without this
+// fallback the whole quotation page crashes on older phones.
+function uid(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+  return 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
 function emptyRow(slot: Slot, position: number): QuotationRow {
   return {
-    id: crypto.randomUUID(),
+    id: uid(),
     slot,
     position,
     inventory_id: null,
@@ -182,7 +189,7 @@ export default function QuotationBuilder({ loadId }: Props) {
         setRows(
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           json.items.map((i: any) => ({
-            id: crypto.randomUUID(),
+            id: uid(),
             db_id: i.id,
             slot: i.slot,
             position: i.position,
@@ -1144,7 +1151,7 @@ export default function QuotationBuilder({ loadId }: Props) {
       </section>
 
       {/* ACTIONS */}
-      <div className="flex flex-wrap items-center justify-between gap-3 sticky bottom-4 z-20 card-elevated p-3 px-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 sticky bottom-0 md:bottom-4 z-20 card-elevated p-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3">
         <div className="text-[11px] text-ink-faint">
           {savedId ? `Editing ${header.quote_number}` : 'New quotation (unsaved)'}
         </div>

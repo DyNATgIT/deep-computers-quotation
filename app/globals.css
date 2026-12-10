@@ -469,3 +469,21 @@ body > * { position: relative; z-index: 1; }
   transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
   transition-duration: 300ms;
 }
+
+
+/* ---- Mobile usability: iOS zooms the page when a focused input is < 16px.
+       Phones get 16px form controls; desktop is untouched. ---- */
+@media (max-width: 767px) {
+  .input,
+  input[type='text'],
+  input[type='number'],
+  input[type='date'],
+  input[type='email'],
+  input[type='password'],
+  input[type='search'],
+  input[type='tel'],
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

@@ -210,21 +210,46 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// --------- GET: list quotations (for history page) ---------
-export async function GET() {
+// --------- GET: paginated quotation history ---------
+const HISTORY_PAGE_SIZE = 100;
+
+export async function GET(req: NextRequest) {
   try {
     const supabase = await createSupabaseServerClient();
     const { data: userData, error: authErr } = await supabase.auth.getUser();
     if (authErr || !userData?.user) return jsonError('Not authenticated', 401, authErr);
 
-    const { data, error } = await supabase
+    const offset = Number(req.nextUrl.searchParams.get('offset') ?? '0');
+    if (
+      !Number.isSafeInteger(offset) ||
+      offset < 0 ||
+      offset > Number.MAX_SAFE_INTEGER - HISTORY_PAGE_SIZE
+    ) {
+      return jsonError('Invalid quotation history offset', 400);
+    }
+
+    const { data, error, count } = await supabase
       .from('quotations')
-      .select('id, quote_number, customer_name, status, grand_total, created_at')
+      .select('id, quote_number, customer_name, status, grand_total, created_at', { count: 'exact' })
+      // Stable secondary sort prevents equal timestamps from shuffling between pages.
       .order('created_at', { ascending: false })
-      .limit(100);
+      .order('id', { ascending: false })
+      .range(offset, offset + HISTORY_PAGE_SIZE - 1);
     if (error) return jsonError(`Fetch failed: ${error.message}`, 500, error);
 
-    return NextResponse.json({ ok: true, quotations: data ?? [] });
+    const quotations = data ?? [];
+    const total = count ?? null;
+    const hasMore = total !== null
+      ? offset + quotations.length < total
+      : quotations.length === HISTORY_PAGE_SIZE;
+
+    return NextResponse.json({
+      ok: true,
+      quotations,
+      total,
+      hasMore,
+      nextOffset: hasMore ? offset + quotations.length : null,
+    });
   } catch (e: any) {
     return jsonError('Unexpected server error', 500, e);
   }

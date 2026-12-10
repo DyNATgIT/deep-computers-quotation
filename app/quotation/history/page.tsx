@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FileText, Plus, Search, Download, Printer, Copy, Trash2, MessageCircle } from 'lucide-react';
@@ -29,35 +29,58 @@ const STATUS_COLORS: Record<string, string> = {
 export default function HistoryPage() {
   const [data, setData] = useState<Q[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [nextOffset, setNextOffset] = useState<number | null>(0);
+  const [totalCount, setTotalCount] = useState<number | null>(null);
   const [q, setQ] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const router = useRouter();
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await fetch('/api/quotations');
-        const text = await res.text();
-        let json: any = null;
-        if (text) { try { json = JSON.parse(text); } catch {} }
-        if (!res.ok) {
-          throw new Error(
-            json?.error ??
-              (text?.startsWith('<')
-                ? `Server returned an HTML error page (likely a compile error). Check the terminal running 'npm run dev'.`
-                : `Server returned ${res.status}`)
-          );
-        }
-        if (!json) throw new Error('Empty response from server');
-        setData(json.quotations ?? []);
-      } catch (e: any) {
-        setError(e.message);
-      } finally {
-        setLoading(false);
+  const fetchPage = useCallback(async (offset: number, append: boolean) => {
+    if (append) setLoadingMore(true);
+    else setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/quotations?offset=${offset}`);
+      const text = await res.text();
+      let json: any = null;
+      if (text) { try { json = JSON.parse(text); } catch {} }
+      if (!res.ok) {
+        throw new Error(
+          json?.error ??
+            (text?.startsWith('<')
+              ? `Server returned an HTML error page (likely a compile error). Check the terminal running 'npm run dev'.`
+              : `Server returned ${res.status}`)
+        );
       }
-    })();
+      if (!json) throw new Error('Empty response from server');
+      const rows: Q[] = Array.isArray(json.quotations) ? json.quotations : [];
+      setData((prev) => {
+        if (!append) return rows;
+        const seenIds = new Set(prev.map((row) => row.id));
+        const additional = rows.filter((row) => {
+          if (seenIds.has(row.id)) return false;
+          seenIds.add(row.id);
+          return true;
+        });
+        return [...prev, ...additional];
+      });
+      setTotalCount(Number.isSafeInteger(json.total) && json.total >= 0 ? json.total : null);
+      setHasMore(Boolean(json.hasMore));
+      setNextOffset(Number.isSafeInteger(json.nextOffset) ? json.nextOffset : null);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      if (append) setLoadingMore(false);
+      else setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void fetchPage(0, false);
+  }, [fetchPage]);
 
   const filtered = data.filter(
     (d) =>
@@ -170,7 +193,15 @@ export default function HistoryPage() {
       <header className="flex items-center justify-between">
         <div>
           <h1 className="text-4xl font-extrabold tracking-[-0.03em] text-ink">Quotation History</h1>
-          <p className="text-sm text-ink-muted mt-1">{data.length} quotations total</p>
+          <p className="text-sm text-ink-muted mt-1">
+            {q.trim()
+              ? hasMore
+                ? `${filtered.length} match${filtered.length === 1 ? '' : 'es'} among ${data.length} loaded${totalCount !== null ? ` (${totalCount} total)` : ''}`
+                : `${filtered.length} match${filtered.length === 1 ? '' : 'es'} across ${data.length} quotations`
+              : totalCount !== null
+                ? hasMore ? `Showing ${data.length} of ${totalCount} quotations` : `${totalCount} quotations total`
+                : `${data.length} quotations loaded`}
+          </p>
         </div>
         <Link href="/quotation"
           className="btn-brand flex items-center gap-2">
@@ -211,7 +242,12 @@ export default function HistoryPage() {
               <tr>
                 <td colSpan={6} className="p-12 text-center text-ink-muted">
                   <FileText className="mx-auto h-10 w-10 text-ink-faint" />
-                  <p className="mt-2">No quotations yet</p>
+                  <p className="mt-2">
+                    {data.length === 0 ? 'No quotations yet' : 'No matches in the loaded quotations'}
+                  </p>
+                  {q.trim() && hasMore && (
+                    <p className="mt-1 text-sm">Load older quotations below to search further back.</p>
+                  )}
                 </td>
               </tr>
             ) : (
@@ -295,6 +331,22 @@ export default function HistoryPage() {
           </tbody>
         </table>
       </div>
+
+      {hasMore && nextOffset !== null && !loading && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => void fetchPage(nextOffset, true)}
+            disabled={loadingMore}
+            className="btn-ghost min-h-11 px-5"
+          >
+            {loadingMore ? 'Loading older quotations…' : 'Load older quotations'}
+          </button>
+        </div>
+      )}
+      {!loading && !hasMore && data.length > 0 && (
+        <p className="text-center text-xs text-ink-muted">All {data.length} quotations loaded</p>
+      )}
     </div>
   );
 }
