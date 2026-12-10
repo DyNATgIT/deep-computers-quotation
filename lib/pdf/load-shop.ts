@@ -11,8 +11,11 @@
 import { SHOP as DEFAULT_SHOP } from './shop-config';
 
 export type ShopSettings = typeof DEFAULT_SHOP & {
+  bank: typeof DEFAULT_SHOP.bank & { account_type?: string };
   default_cgst_pct?: number;
   default_sgst_pct?: number;
+  pdf_template?: 'standard' | 'doctor-pc';
+  logo_url?: string;
 };
 
 export interface PdfProfileSummary {
@@ -79,7 +82,10 @@ export async function loadPdfProfile(
         account_name: row.bank_account_name || row.firm_name || DEFAULT_SHOP.name,
         account_no: row.bank_account_no ?? '',
         ifsc: row.bank_ifsc ?? '',
+        account_type: row.bank_account_type ?? '',
       },
+      pdf_template: row.pdf_template === 'doctor-pc' ? 'doctor-pc' : 'standard',
+      logo_url: row.logo_url ?? '',
       authorised_for: row.authorised_for || `for ${row.firm_name || DEFAULT_SHOP.name}`,
       brand_footer: row.brand_footer?.length ? row.brand_footer : DEFAULT_SHOP.brand_footer,
       terms: row.terms?.length ? row.terms : DEFAULT_SHOP.terms,

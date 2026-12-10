@@ -537,10 +537,10 @@ function drawFooter(doc: jsPDF) {
 // ============================================================
 //  LOGO LOADING (browser-side fetch + base64)
 // ============================================================
-async function fetchLogoAsBase64(): Promise<string | null> {
+async function fetchLogoAsBase64(source = '/dc-logo.jpg'): Promise<string | null> {
   if (typeof window === 'undefined') return null;
   try {
-    const res = await fetch('/dc-logo.jpg');
+    const res = await fetch(source);
     if (!res.ok) return null;
     const blob = await res.blob();
     return await new Promise<string>((resolve, reject) => {
@@ -552,6 +552,350 @@ async function fetchLogoAsBase64(): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+// ============================================================
+//  DOCTOR PC — profile-specific PDF design
+// ============================================================
+const DP_TEAL: [number, number, number] = [0, 112, 106];
+const DP_DARK: [number, number, number] = [26, 48, 52];
+const DP_MINT: [number, number, number] = [231, 244, 242];
+const DP_PALE: [number, number, number] = [247, 250, 250];
+const DP_TEXT: [number, number, number] = [42, 52, 55];
+const DP_MUTED: [number, number, number] = [106, 121, 124];
+const DP_BORDER: [number, number, number] = [216, 229, 227];
+const DP_PAGE_H = 297;
+
+type DoctorPcTotalRow = { label: string; value: string; grand?: boolean };
+
+function doctorPcTotalRows(data: PdfData): DoctorPcTotalRow[] {
+  const { header, totals } = data;
+  const rows: DoctorPcTotalRow[] = [];
+  const showBreakdown = header.show_gst_breakdown !== false;
+  if (showBreakdown) {
+    if (header.gst_mode === 'inclusive') {
+      rows.push({ label: 'Gross (incl. GST)', value: fmtINR(totals.subtotal + totals.cgst + totals.sgst) });
+      if (header.discount > 0) rows.push({ label: 'Discount', value: '- ' + fmtINR(header.discount) });
+      rows.push({ label: 'Taxable value', value: fmtINR(totals.subtotal) });
+      rows.push({ label: `CGST (${header.cgst_pct}%) incl.`, value: fmtINR(totals.cgst) });
+      rows.push({ label: `SGST (${header.sgst_pct}%) incl.`, value: fmtINR(totals.sgst) });
+    } else {
+      rows.push({ label: 'Subtotal', value: fmtINR(totals.subtotal) });
+      if (header.discount > 0) rows.push({ label: 'Discount', value: '- ' + fmtINR(header.discount) });
+      rows.push({ label: `CGST (${header.cgst_pct}%)`, value: fmtINR(totals.cgst) });
+      rows.push({ label: `SGST (${header.sgst_pct}%)`, value: fmtINR(totals.sgst) });
+    }
+  } else if (header.discount > 0) {
+    rows.push({ label: 'Discount', value: '- ' + fmtINR(header.discount) });
+  }
+  rows.push({ label: 'GRAND TOTAL', value: 'Rs. ' + fmtINR(totals.grand), grand: true });
+  return rows;
+}
+
+function doctorPcLogoFormat(dataUrl: string): 'PNG' | 'JPEG' {
+  return dataUrl.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+}
+
+function drawDoctorPcHeader(doc: jsPDF, logoDataUrl: string | null, data: PdfData) {
+  const quoteNo = data.header.quote_number || 'DRAFT';
+  doc.setFillColor(...DP_DARK);
+  doc.rect(0, 0, PAGE_W, 55, 'F');
+  doc.setFillColor(...DP_TEAL);
+  doc.rect(0, 0, PAGE_W, 5, 'F');
+
+  // The logo is deliberately kept inside its own white tile. The attached mark
+  // is a wide PNG; fit it to its natural aspect ratio instead of stretching it.
+  doc.setFillColor(255, 255, 255);
+  doc.roundedRect(12, 12, 50, 34, 2, 2, 'F');
+  if (logoDataUrl) {
+    try {
+      doc.addImage(logoDataUrl, doctorPcLogoFormat(logoDataUrl), 15, 14, 44, 31.1);
+    } catch {
+      doc.setFont('helvetica', 'bold').setFontSize(18).setTextColor(...DP_TEAL);
+      doc.text('DP', 37, 34, { align: 'center' });
+    }
+  } else {
+    doc.setFont('helvetica', 'bold').setFontSize(18).setTextColor(...DP_TEAL);
+    doc.text('DP', 37, 34, { align: 'center' });
+  }
+
+  doc.setFont('helvetica', 'bold').setFontSize(18).setTextColor(255, 255, 255);
+  doc.text(_SHOP.name || 'DOCTOR PC', 198, 18, { align: 'right' });
+
+  let y = 27;
+  const address = _SHOP.address.filter(Boolean).join(', ');
+  if (address) {
+    doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(225, 237, 236);
+    const lines = doc.splitTextToSize(address, 128).slice(0, 2);
+    for (const line of lines) { doc.text(line, 198, y, { align: 'right' }); y += 4; }
+  }
+  const contact = [_SHOP.phone, _SHOP.mobile, _SHOP.email].filter(Boolean).join('  ·  ');
+  if (contact) {
+    doc.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(225, 237, 236);
+    doc.text(contact, 198, y, { align: 'right' });
+  }
+  doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(255, 255, 255);
+  doc.text(`GSTIN: ${_SHOP.gstin || '—'}`, 198, 48, { align: 'right' });
+
+  // Quote identity strip
+  doc.setFillColor(...DP_MINT);
+  doc.roundedRect(12, 61, 186, 19, 2, 2, 'F');
+  doc.setFont('helvetica', 'bold').setFontSize(14).setTextColor(...DP_DARK);
+  doc.text('QUOTATION', 17, 73);
+  doc.setFont('helvetica', 'bold').setFontSize(8.5).setTextColor(...DP_TEAL);
+  doc.text(`NO. ${quoteNo}`, 194, 69, { align: 'right' });
+  doc.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(...DP_MUTED);
+  const taxPriceMode = data.header.gst_mode === 'inclusive' ? 'Prices include GST' : 'GST added to prices';
+  const dateLine = [`Date: ${fmtDate(data.header.created_at)}`, data.header.valid_until ? `Valid until: ${fmtDate(data.header.valid_until)}` : '', taxPriceMode]
+    .filter(Boolean).join('   ·   ');
+  doc.text(dateLine, 194, 75, { align: 'right' });
+
+  // Customer card
+  doc.setFillColor(...DP_PALE);
+  doc.roundedRect(12, 85, 186, 32, 2, 2, 'F');
+  doc.setFillColor(...DP_TEAL);
+  doc.roundedRect(12, 85, 2, 32, 1, 1, 'F');
+  doc.setFont('helvetica', 'bold').setFontSize(6.5).setTextColor(...DP_TEAL);
+  doc.text((_SHOP.customer_label || 'BILLED TO').toUpperCase(), 18, 92);
+  doc.setFont('helvetica', 'bold').setFontSize(10).setTextColor(...DP_DARK);
+  doc.text(data.header.customer_name || '—', 18, 98);
+  doc.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(...DP_TEXT);
+  let customerY = 103;
+  const customerAddress = data.header.customer_address?.trim();
+  if (customerAddress) {
+    const lines = doc.splitTextToSize(customerAddress, 165).slice(0, 2);
+    for (const line of lines) { doc.text(line, 18, customerY); customerY += 3.6; }
+  }
+  const customerMeta = [
+    data.header.customer_phone ? `Phone: ${data.header.customer_phone}` : '',
+    data.header.customer_gst ? `GSTIN: ${data.header.customer_gst}` : '',
+  ].filter(Boolean).join('   ·   ');
+  if (customerMeta && customerY <= 113) doc.text(customerMeta, 18, customerY);
+}
+
+function drawDoctorPcContinuationHeader(doc: jsPDF, data: PdfData) {
+  doc.setFillColor(...DP_TEAL);
+  doc.rect(0, 0, PAGE_W, 4, 'F');
+  doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...DP_DARK);
+  doc.text(`${_SHOP.name}  ·  QUOTATION ${data.header.quote_number || 'DRAFT'}`, 12, 13);
+  doc.setDrawColor(...DP_BORDER).setLineWidth(0.25);
+  doc.line(12, 17, 198, 17);
+}
+
+function drawDoctorPcItemsTable(doc: jsPDF, data: PdfData): number {
+  const body = data.items.map((row, index) => [
+    String(index + 1),
+    row.slot || '—',
+    [row.item_name, row.description].filter(Boolean).join('\n'),
+    row.hsn_code || '—',
+    String(row.quantity),
+    fmtINR(row.unit_price),
+    fmtINR(row.amount),
+  ]);
+  autoTable(doc, {
+    startY: 123,
+    head: [['#', 'TYPE', 'ITEM / DESCRIPTION', 'HSN', 'QTY', 'RATE', 'AMOUNT']],
+    body,
+    theme: 'grid',
+    rowPageBreak: 'avoid',
+    margin: { left: 12, right: 12, top: 22, bottom: 19 },
+    styles: {
+      font: 'helvetica', fontSize: 7.7, cellPadding: 2.1,
+      textColor: DP_TEXT, lineColor: DP_BORDER, lineWidth: 0.15, valign: 'middle',
+      overflow: 'linebreak',
+    },
+    headStyles: {
+      fillColor: DP_TEAL, textColor: [255, 255, 255], fontStyle: 'bold',
+      fontSize: 6.8, cellPadding: 2.5,
+    },
+    alternateRowStyles: { fillColor: DP_PALE },
+    columnStyles: {
+      0: { cellWidth: 8, halign: 'center' },
+      1: { cellWidth: 30, fontStyle: 'bold' },
+      2: { cellWidth: 72 },
+      3: { cellWidth: 18, halign: 'center' },
+      4: { cellWidth: 12, halign: 'center' },
+      5: { cellWidth: 22, halign: 'right' },
+      6: { cellWidth: 24, halign: 'right', fontStyle: 'bold' },
+    },
+    willDrawPage: (hook) => {
+      if (hook.pageNumber > 1) drawDoctorPcContinuationHeader(doc, data);
+    },
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (doc as any).lastAutoTable.finalY + 3;
+}
+
+function doctorPcTermsLines(doc: jsPDF, width: number): string[][] {
+  doc.setFont('helvetica', 'normal').setFontSize(6.5);
+  return _SHOP.terms.map((term, index) => doc.splitTextToSize(`${index + 1}. ${term}`, width));
+}
+
+function doctorPcBankFields(): Array<{ label: string; value: string }> {
+  const bank = _SHOP.bank;
+  return [
+    { label: 'BANK', value: bank.name },
+    { label: 'BRANCH', value: bank.branch },
+    { label: 'ACCOUNT HOLDER', value: bank.account_name },
+    { label: 'ACCOUNT NUMBER', value: bank.account_no },
+    { label: 'IFSC', value: bank.ifsc },
+  ].filter((field) => Boolean(field.value));
+}
+
+function doctorPcClosingHeight(doc: jsPDF, data: PdfData, hasQr: boolean): number {
+  const rows = doctorPcTotalRows(data);
+  const totalHeight = 8 + rows.reduce((height, row) => height + (row.grand ? 10 : 5), 0) + 4;
+  doc.setFont('helvetica', 'italic').setFontSize(8);
+  const words = doc.splitTextToSize('Rupees ' + numberToWordsIN(data.totals.grand), 88);
+  const wordsHeight = 11 + words.length * 4;
+  const termsW = hasQr ? 72 : 90;
+  const termsLines = doctorPcTermsLines(doc, termsW - 9);
+  const termsHeight = 13 + termsLines.reduce((n, lines) => n + lines.length * 3.2 + 1, 0);
+  const bankHeight = 14 + Math.ceil(doctorPcBankFields().length / 2) * 9;
+  const cardsHeight = Math.max(termsHeight, bankHeight, hasQr ? 46 : 0);
+  return Math.max(totalHeight, wordsHeight) + 8 + cardsHeight + 17;
+}
+
+function drawDoctorPcClosing(doc: jsPDF, data: PdfData, startY: number, upiQr: string | null) {
+  const rows = doctorPcTotalRows(data);
+  const totalsX = 108;
+  const totalsW = 90;
+  const totalH = 8 + rows.reduce((height, row) => height + (row.grand ? 10 : 5), 0) + 4;
+  doc.setFillColor(...DP_PALE);
+  doc.roundedRect(totalsX, startY, totalsW, totalH, 2, 2, 'F');
+  let totalY = startY + 7;
+  for (const row of rows) {
+    if (row.grand) {
+      doc.setFillColor(...DP_TEAL);
+      doc.roundedRect(totalsX + 3, totalY - 4.5, totalsW - 6, 9, 1.5, 1.5, 'F');
+      doc.setFont('helvetica', 'bold').setFontSize(8.5).setTextColor(255, 255, 255);
+      doc.text(row.label, totalsX + 6, totalY + 1);
+      doc.text(row.value, totalsX + totalsW - 6, totalY + 1, { align: 'right' });
+      totalY += 10;
+    } else {
+      doc.setFont('helvetica', 'normal').setFontSize(7.2).setTextColor(...DP_MUTED);
+      doc.text(row.label, totalsX + 6, totalY);
+      doc.setFont('helvetica', 'bold').setTextColor(...DP_TEXT);
+      doc.text(row.value, totalsX + totalsW - 6, totalY, { align: 'right' });
+      totalY += 5;
+    }
+  }
+
+  // Amount in words panel
+  const wordsX = 12;
+  const wordsW = 90;
+  const wordsY = startY + 1;
+  const wordsH = Math.max(totalH - 2, 20);
+  doc.setFillColor(...DP_MINT);
+  doc.roundedRect(wordsX, wordsY, wordsW, wordsH, 2, 2, 'F');
+  doc.setFont('helvetica', 'bold').setFontSize(6.5).setTextColor(...DP_TEAL);
+  doc.text('AMOUNT IN WORDS', wordsX + 5, wordsY + 7);
+  doc.setFont('helvetica', 'italic').setFontSize(8).setTextColor(...DP_DARK);
+  const wordLines = doc.splitTextToSize('Rupees ' + numberToWordsIN(data.totals.grand), wordsW - 10);
+  doc.text(wordLines, wordsX + 5, wordsY + 13);
+
+  const summaryBottom = startY + Math.max(totalH, wordsH);
+  const cardsY = summaryBottom + 7;
+  const hasQr = Boolean(upiQr);
+  const termsW = hasQr ? 72 : 90;
+  const gap = 4;
+  const bankX = 12 + termsW + gap;
+  const qrW = hasQr ? 34 : 0;
+  const bankW = 186 - termsW - gap - (hasQr ? gap + qrW : 0);
+  const termsLines = doctorPcTermsLines(doc, termsW - 9);
+  const termsH = 13 + termsLines.reduce((n, lines) => n + lines.length * 3.2 + 1, 0);
+  const bankFields = doctorPcBankFields();
+  const bankH = 14 + Math.ceil(bankFields.length / 2) * 9;
+  const qrH = hasQr ? 46 : 0;
+  const cardsH = Math.max(termsH, bankH, qrH);
+
+  // Terms card
+  doc.setFillColor(...DP_PALE);
+  doc.roundedRect(12, cardsY, termsW, cardsH, 2, 2, 'F');
+  doc.setFont('helvetica', 'bold').setFontSize(7).setTextColor(...DP_TEAL);
+  doc.text('TERMS & CONDITIONS', 16, cardsY + 7);
+  doc.setFont('helvetica', 'normal').setFontSize(6.5).setTextColor(...DP_TEXT);
+  let termY = cardsY + 13;
+  for (const lines of termsLines) {
+    doc.text(lines, 16, termY);
+    termY += lines.length * 3.2 + 1;
+  }
+
+  // Bank card: two columns, independent from the other firms' footer design.
+  doc.setFillColor(...DP_MINT);
+  doc.roundedRect(bankX, cardsY, bankW, cardsH, 2, 2, 'F');
+  doc.setFont('helvetica', 'bold').setFontSize(7).setTextColor(...DP_TEAL);
+  doc.text('BANK DETAILS', bankX + 5, cardsY + 7);
+  const colW = (bankW - 14) / 2;
+  bankFields.forEach((field, index) => {
+    const col = index % 2;
+    const row = Math.floor(index / 2);
+    const x = bankX + 5 + col * (colW + 4);
+    const y = cardsY + 13 + row * 9;
+    doc.setFont('helvetica', 'bold').setFontSize(5.4).setTextColor(...DP_MUTED);
+    doc.text(field.label, x, y);
+    doc.setFont('helvetica', 'bold').setFontSize(6.7).setTextColor(...DP_DARK);
+    let value = field.value;
+    const maxW = colW;
+    while (value.length > 3 && doc.getTextWidth(value) > maxW) value = value.slice(0, -2) + '…';
+    doc.text(value, x, y + 3.5);
+  });
+
+  // UPI card only when this profile has an ID and the master switch is enabled.
+  if (hasQr) {
+    const qrX = bankX + bankW + gap;
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(qrX, cardsY, qrW, cardsH, 2, 2, 'F');
+    doc.setFont('helvetica', 'bold').setFontSize(6).setTextColor(...DP_TEAL);
+    doc.text('SCAN TO PAY', qrX + qrW / 2, cardsY + 6, { align: 'center' });
+    doc.addImage(upiQr!, 'PNG', qrX + 7, cardsY + 9, 20, 20);
+    doc.setFont('helvetica', 'normal').setFontSize(5.5).setTextColor(...DP_MUTED);
+    doc.text(_SHOP.upi_id, qrX + qrW / 2, cardsY + 34, { align: 'center' });
+  }
+
+  // Authorised signature beneath the bank block
+  const sigY = cardsY + cardsH + 10;
+  const sigX = 138;
+  doc.setFont('helvetica', 'italic').setFontSize(6.8).setTextColor(...DP_MUTED);
+  doc.text(_SHOP.authorised_for || `for ${_SHOP.name}`, sigX + 28, sigY - 2, { align: 'center' });
+  doc.setDrawColor(...DP_BORDER).setLineWidth(0.3);
+  doc.line(sigX, sigY, 194, sigY);
+  doc.setFont('helvetica', 'bold').setFontSize(6.8).setTextColor(...DP_DARK);
+  doc.text('Authorised Signatory', sigX + 28, sigY + 4, { align: 'center' });
+}
+
+function drawDoctorPcFooters(doc: jsPDF, data: PdfData) {
+  const pageCount = doc.getNumberOfPages();
+  for (let page = 1; page <= pageCount; page++) {
+    doc.setPage(page);
+    doc.setDrawColor(...DP_BORDER).setLineWidth(0.2);
+    doc.line(12, DP_PAGE_H - 12, 198, DP_PAGE_H - 12);
+    doc.setFillColor(...DP_TEAL);
+    doc.rect(0, DP_PAGE_H - 2, PAGE_W, 2, 'F');
+    doc.setFont('helvetica', 'normal').setFontSize(6.2).setTextColor(...DP_MUTED);
+    doc.text(`${_SHOP.name}  ·  GSTIN ${_SHOP.gstin || '—'}`, 12, DP_PAGE_H - 6);
+    doc.text(`Page ${page} of ${pageCount}`, 198, DP_PAGE_H - 6, { align: 'right' });
+  }
+}
+
+async function buildDoctorPcPDF(data: PdfData, doc: jsPDF, logoDataUrl: string | null): Promise<jsPDF> {
+  const showQr = _SHOP.upi_show_on_pdf !== false && Boolean(_SHOP.upi_id);
+  const upiQr = showQr
+    ? await generateUpiQrDataUrl({ upiId: _SHOP.upi_id, payeeName: _SHOP.upi_payee_name || _SHOP.name }, 300)
+    : null;
+
+  drawDoctorPcHeader(doc, logoDataUrl, data);
+  const afterTable = drawDoctorPcItemsTable(doc, data);
+  const closureHeight = doctorPcClosingHeight(doc, data, Boolean(upiQr));
+  let closingY = afterTable + 3;
+  if (closingY + closureHeight > DP_PAGE_H - 10) {
+    doc.addPage();
+    drawDoctorPcContinuationHeader(doc, data);
+    closingY = 27;
+  }
+  drawDoctorPcClosing(doc, data, closingY, upiQr);
+  drawDoctorPcFooters(doc, data);
+  return doc;
 }
 
 // ============================================================
@@ -573,7 +917,11 @@ export async function buildQuotationPDF(
   // Load logo
   const logo = opts.logoDataUrl !== undefined
     ? opts.logoDataUrl
-    : await fetchLogoAsBase64();
+    : await fetchLogoAsBase64(_SHOP.logo_url || '/dc-logo.jpg');
+
+  if (_SHOP.pdf_template === 'doctor-pc') {
+    return buildDoctorPcPDF(data, doc, logo);
+  }
 
   // Build static UPI QR (any-amount). One QR is cleaner than two.
   const showQr = _SHOP.upi_show_on_pdf !== false && !!_SHOP.upi_id;

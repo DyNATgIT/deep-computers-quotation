@@ -25,6 +25,7 @@ const SettingsSchema = z.object({
   bank_branch: z.string().max(200).optional().nullable(),
   bank_account_no: z.string().max(50).optional().nullable(),
   bank_ifsc: z.string().max(50).optional().nullable(),
+  bank_account_type: z.string().max(50).optional().nullable(),
   authorised_for: z.string().max(200).optional().nullable(),
   terms: z.array(z.string().max(500)).max(20).optional(),
   brand_footer: z.array(z.string().max(50)).max(40).optional(),
@@ -55,6 +56,7 @@ function profileToSettings(row: any) {
     bank_branch: row.bank_branch ?? '',
     bank_account_no: row.bank_account_no ?? '',
     bank_ifsc: row.bank_ifsc ?? '',
+    bank_account_type: row.bank_account_type ?? '',
     authorised_for: row.authorised_for ?? '',
     terms: row.terms ?? [],
     brand_footer: row.brand_footer ?? [],
@@ -85,6 +87,7 @@ function settingsToProfileUpdate(s: z.infer<typeof SettingsSchema>) {
     bank_account_name: s.shop_name,        // A/c name follows firm name
     bank_account_no: s.bank_account_no ?? '',
     bank_ifsc: s.bank_ifsc ?? '',
+    bank_account_type: s.bank_account_type ?? '',
     authorised_for: s.authorised_for ?? `for ${s.shop_name}`,
     terms: s.terms ?? [],
     brand_footer: s.brand_footer ?? [],

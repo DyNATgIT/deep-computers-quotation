@@ -21,6 +21,7 @@ interface Settings {
   bank_branch: string;
   bank_account_no: string;
   bank_ifsc: string;
+  bank_account_type: string;
   authorised_for: string;
   terms: string[];
   brand_footer: string[];
@@ -36,7 +37,7 @@ interface Settings {
 const EMPTY: Settings = {
   shop_name: '', tagline: '', address_line1: '', address_line2: '',
   phone: '', mobile: '', email: '', gstin: '', hsn_default: '8471',
-  bank_name: '', bank_branch: '', bank_account_no: '', bank_ifsc: '',
+  bank_name: '', bank_branch: '', bank_account_no: '', bank_ifsc: '', bank_account_type: '',
   authorised_for: '', terms: [], brand_footer: [],
   default_cgst_pct: 9, default_sgst_pct: 9,
   upi_id: '', upi_payee_name: '',
@@ -225,6 +226,7 @@ export default function SettingsPage() {
             <Field label="Branch" value={s.bank_branch} onChange={(v) => update('bank_branch', v)} />
             <Field label="Account No." value={s.bank_account_no} onChange={(v) => update('bank_account_no', v)} />
             <Field label="IFSC" value={s.bank_ifsc} onChange={(v) => update('bank_ifsc', v)} />
+            <Field label="Account Type (saved only; not printed)" value={s.bank_account_type} onChange={(v) => update('bank_account_type', v)} />
           </Section>
 
           <Section title="Tax Defaults">
